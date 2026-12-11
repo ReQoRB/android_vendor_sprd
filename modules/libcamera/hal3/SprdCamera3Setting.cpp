@@ -1352,7 +1352,7 @@ const uint8_t kavailable_noise_reduction_modes[] = {
 };
 /**********************Static Members**********************/
 
-const CameraInfo kCameraInfo[] = {
+const struct camera_info kCameraInfo[] = {
 	{
 		CAMERA_FACING_BACK,
 		90,/*orientation*/

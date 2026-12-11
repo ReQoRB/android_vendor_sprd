@@ -14,6 +14,7 @@ LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE := libFMHalSource
 
 LOCAL_SRC_FILES := FMHalSource.cpp RingBuffer.cpp tinyalsa_util.c
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 

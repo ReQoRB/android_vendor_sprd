@@ -1,3 +1,5 @@
+#include <stdint.h>
+#include <stddef.h>
 #include "engopt.h"
 #include "eng_debug.h"
 #include <errno.h>
@@ -88,10 +90,10 @@ void* eng_printlog_thread(void *x)
     ret = system("logcat -v threadtime -f /data/local/englog/eng.log -s ENGPC &");
     if(!WIFEXITED(ret) || WEXITSTATUS(ret) || -1 ==  ret){
         ENG_LOG(" system failed.");
-        return 0;
+        return NULL;
     }
 
     system("sync");
 
-    return 1;
+    return (void *)(intptr_t)(1);
 }

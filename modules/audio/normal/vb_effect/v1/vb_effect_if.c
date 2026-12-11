@@ -24,6 +24,7 @@
 #include <dlfcn.h>
 
 #include <system/audio.h>
+#include "sprd_audio_compat.h"
 
 #include <sys/mman.h>
 #include <eng_audio.h>

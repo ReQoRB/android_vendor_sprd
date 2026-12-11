@@ -15,6 +15,7 @@
  */
 
 #include <utils/Log.h>
+#include <stdint.h>
 #include "sensor.h"
 #include "jpeg_exif_header.h"
 #include "sensor_drv_u.h"
@@ -1617,7 +1618,7 @@ static unsigned long _s5k3l2xx_BeforeSnapshot(unsigned long param)
 
 
 	preview_exposure = Sensor_ReadReg(0x202);
-	_s5k3l2xx_ReadGain(&gain);
+	_s5k3l2xx_ReadGain((uint32_t)(uintptr_t)&gain);
 
 	Sensor_SetMode(param);
 	Sensor_SetMode_WaitDone();

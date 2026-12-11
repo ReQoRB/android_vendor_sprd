@@ -1,6 +1,10 @@
 #ifndef GRALLOC_PRIV_EXT_H_
 #define GRALLOC_PRIV_EXT_H_
 
+#include <hardware/gralloc.h>
+
+#if 0
+/* Defined in system/graphics.h and hardware/gralloc.h via sprd-diff patches */
 enum
 {
         /* OEM specific HAL formats */
@@ -8,7 +12,7 @@ enum
 	HAL_PIXEL_FORMAT_YCbCr_420_SP = 0x15, /*OMX_COLOR_FormatYUV420SemiPlanar*/
 	HAL_PIXEL_FORMAT_YCrCb_422_SP = 0x1B,
 	HAL_PIXEL_FORMAT_YCrCb_420_P = 0x1C,
-}; 
+};
 
 enum
 {
@@ -17,5 +21,6 @@ enum
 	GRALLOC_USAGE_VIDEO_BUFFER		=  0x05000000,
 	GRALLOC_USAGE_CAMERA_BUFFER 		=  0x05000000,
 };
+#endif
 
 #endif // GRALLOC_PRIV_EXT_H_

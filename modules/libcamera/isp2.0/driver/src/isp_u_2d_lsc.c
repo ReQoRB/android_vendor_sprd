@@ -1,3 +1,4 @@
+#include <stdint.h>
 /*
  * Copyright (C) 2012 The Android Open Source Project
  *
@@ -335,7 +336,7 @@ isp_s32 isp_u_2d_lsc_block(isp_handle handle, void *block_info)
 		ISP_LOGE("lsc memory error: %x %x %x", file->reserved, buf_addr, lens_info->buf_len);
 		return ret;
 	} else {
-		memcpy(file->reserved, buf_addr, lens_info->buf_len);
+		memcpy((void *)(uintptr_t)file->reserved, (const void *)(uintptr_t)buf_addr, lens_info->buf_len);
 	}
 
 	ret = ISP_GenerateQValues(1, lens_info->q_value, buf_addr,

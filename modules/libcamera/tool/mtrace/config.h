@@ -3,7 +3,7 @@
 
 #ifndef __ROM_
    #define  TRACE_MEM_PRINT_ENABLE   1
-   #define  TRACE_MEM_MODE   0                   //0,1,2,3 ¿ÉÒÔÐÞ¸Ä
+   #define  TRACE_MEM_MODE   0                   //0,1,2,3 ï¿½ï¿½ï¿½ï¿½ï¿½Þ¸ï¿½
 #else   //dont modify below
    #define  TRACE_MEM_PRINT_ENABLE   0
    #define  TRACE_MEM_MODE   0
@@ -31,9 +31,9 @@
 
 //#define mtrace_log_error  ALOGE
 //#define mtrace_log_info   ALOGI
-#define mtrace_log_error(format,...)	ALOGE("mtrace:error "format,##__VA_ARGS__)
-#define mtrace_log_warn(format,...)		ALOGW("mtrace:warn "format,##__VA_ARGS__)
-#define mtrace_log_info(format,...)		ALOGV("mtrace:info "format,##__VA_ARGS__)
+#define mtrace_log_error(format,...)	ALOGE("mtrace:error " format,##__VA_ARGS__)
+#define mtrace_log_warn(format,...)		ALOGW("mtrace:warn " format,##__VA_ARGS__)
+#define mtrace_log_info(format,...)		ALOGV("mtrace:info " format,##__VA_ARGS__)
 
 #else
 

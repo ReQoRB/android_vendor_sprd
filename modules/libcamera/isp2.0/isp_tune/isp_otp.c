@@ -40,6 +40,10 @@
 
 
 //#define SCI_Trace_Dcam(...)
+
+struct sensor_drv_context;
+extern struct sensor_drv_context *sensor_get_dev_cxt(void);
+
 #define SCI_Trace_Dcam(format,...) ALOGW(DEBUG_STR format, DEBUG_ARGS, ##__VA_ARGS__)
 
 #define DATA_SIZE                (10*1024)
@@ -958,7 +962,7 @@ int  _stop_camera(void  *pdev)
 
 
 #pragma weak start_camera =_start_camera
-#pragma weak stop_camera  =_stop_camera
+int stop_camera(void *pdev) __attribute__((weak, alias("_stop_camera")));
 
 
 int write_otp_pownon()

@@ -154,7 +154,9 @@ LOCAL_STATIC_LIBRARIES := libSprdRecordNrProcess
 
 # Samsung/sprd audio ril
 LOCAL_STATIC_LIBRARIES += libaudioril
+ifneq ($(strip $(BOARD_SPRD_USE_SECRIL_AT)),true)
 LOCAL_SHARED_LIBRARIES += libaudio-ril
+endif
 
 
 ifeq ($(strip $(AUDIO_SMART_PA_TYPE)), NXP)
@@ -165,6 +167,8 @@ LOCAL_SHARED_LIBRARIES += libnxppa	\
 endif
 
 LOCAL_MODULE_TAGS := optional
+LOCAL_CLANG_CFLAGS += -Wno-tautological-pointer-compare
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 

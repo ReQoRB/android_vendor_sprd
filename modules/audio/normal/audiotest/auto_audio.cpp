@@ -31,6 +31,7 @@
 #include <system/audio.h>
 #include "auto_audio.h"
 #include <cutils/str_parms.h>
+#include "sprd_audio_compat.h"
 //namespace sci_aud {
 namespace android {
 using namespace android;

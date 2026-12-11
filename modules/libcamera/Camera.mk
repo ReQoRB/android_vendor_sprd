@@ -1,3 +1,5 @@
+# REQO_J3X3G_GUARD
+ifneq ($(TARGET_DEVICE),j3x3g)
 LOCAL_PATH:= $(call my-dir)
 include $(CLEAR_VARS)
 
@@ -50,3 +52,5 @@ LOCAL_SHARED_LIBRARIES := libutils libmemoryheapion libcamera_client libcutils l
 LOCAL_SHARED_LIBRARIES += libui libbinder
 
 include $(LOCAL_PATH)/SprdLib.mk
+
+endif # REQO_J3X3G_GUARD

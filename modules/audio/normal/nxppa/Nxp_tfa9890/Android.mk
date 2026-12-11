@@ -21,6 +21,7 @@ LOCAL_SHARED_LIBRARIES:= libcutils libutils
 LOCAL_STATIC_LIBRARIES:= libtfasrv libtfa98xx libtfahal
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 
@@ -55,6 +56,7 @@ LOCAL_SHARED_LIBRARIES:= libcutils libutils
 LOCAL_STATIC_LIBRARIES:= libtfa9887 liblxScribo9887
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 

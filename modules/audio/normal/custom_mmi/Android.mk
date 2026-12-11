@@ -10,6 +10,7 @@ LOCAL_SHARED_LIBRARIES := libcutils
 
 LOCAL_MODULE:= libAudioCustomMmi
 LOCAL_MODULE_TAGS := optional
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 

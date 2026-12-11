@@ -19,6 +19,7 @@ LOCAL_C_INCLUDES = $(INCLUDES)
 LOCAL_STATIC_LIBRARIES += libnl
 LOCAL_SHARED_LIBRARIES += libcutils   \
                           libutils
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign -Wno-format
 include $(BUILD_EXECUTABLE)
 endif
 
@@ -44,4 +45,5 @@ LOCAL_CFLAGS = $(LIBIWNPI_CFLAGS)
 LOCAL_SRC_FILES = $(LIBIWNPI_OBJS)
 LOCAL_C_INCLUDES = $(INCLUDES)
 LOCAL_STATIC_LIBRARIES += libnl
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign -Wno-format
 include $(BUILD_SHARED_LIBRARY)

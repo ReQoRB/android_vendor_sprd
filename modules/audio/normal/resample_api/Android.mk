@@ -14,6 +14,7 @@ LOCAL_SRC_FILES += sprd_resample_48kto44k.c
 LOCAL_MODULE := libresample48kto44k
 
 LOCAL_MODULE_TAGS := optional
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 

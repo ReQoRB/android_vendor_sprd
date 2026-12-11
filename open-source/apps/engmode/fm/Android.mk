@@ -14,4 +14,5 @@ LOCAL_SHARED_LIBRARIES += libcutils   \
 LOCAL_MODULE := libengfm
 LOCAL_MODULE_TAGS := debug
 
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign -Wno-format
 include $(BUILD_SHARED_LIBRARY)

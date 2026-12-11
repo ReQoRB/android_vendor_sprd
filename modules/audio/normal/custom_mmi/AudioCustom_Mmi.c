@@ -19,6 +19,7 @@
 
 #include <stdlib.h>
 #include <system/audio.h>
+#include "sprd_audio_compat.h"
 #include <cutils/log.h>
 #include <cutils/str_parms.h>
 

@@ -31,6 +31,7 @@ LOCAL_MODULE := download
 
 LOCAL_MODULE_TAGS := optional
 
+LOCAL_CLANG_CFLAGS += -Wno-tautological-pointer-compare
 include $(BUILD_EXECUTABLE)
 
 #build for gnss
@@ -52,5 +53,6 @@ LOCAL_MODULE := gnss_download
 
 LOCAL_MODULE_TAGS := optional
 
+LOCAL_CLANG_CFLAGS += -Wno-tautological-pointer-compare
 include $(BUILD_EXECUTABLE)
 endif

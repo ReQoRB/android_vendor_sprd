@@ -1,3 +1,4 @@
+#include <stdint.h>
 /*
 *  sprd_bm.c
 *
@@ -83,7 +84,7 @@ unsigned long sprd_bm_get_chn_name(int bm_index)
 				BM_LOGE("bm get bm name fail");
 		}
 	}
-	return &bm_name[bm_index].chn_name[0];
+	return (unsigned long)(uintptr_t)(&bm_name[bm_index].chn_name[0]);
 }
 
 unsigned long sprd_bm_get_rdcnt(int bm_index)

@@ -46,6 +46,9 @@ LOCAL_MODULE := libvbeffect
 
 LOCAL_MODULE_TAGS := optional
 
+
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 include $(BUILD_SHARED_LIBRARY)
 
 
@@ -55,6 +58,7 @@ LOCAL_MODULE := audio_vbc_eq
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_CLASS := FAKE
 LOCAL_MODULE_SUFFIX := -timestamp
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SYSTEM)/base_rules.mk
 

@@ -252,7 +252,7 @@ LOCAL JPEG_RET_E GetSOF(BOOLEAN isProgressive, JPEG_DEC_INPUT_PARA_T  *jpeg_dec_
 			JPEG_TRACE("YUV Mode is: 4:2:2, V2,H1\n");
 			break;
 		default:
-			//			JPEG_ERROR(JPEG_EID_SAMPLEFORMAT, "format = %d\n", sample_format);
+			//			JPEG_ERROR(JPEG_EID_SAMPLEFORMAT, " format = %d\n", sample_format);
 			JPEG_TRACE("unsupport format = %d", c);
 			return JPEG_FAILED;
 		}

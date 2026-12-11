@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <utils/Log.h>
 #include <errno.h>
 #include <stdarg.h>
@@ -18,6 +19,10 @@
 #include <time.h>
 #include <signal.h>
 #include <sys/time.h>
+#include "sprd_audio_compat.h"
+void voip_forbid (struct tiny_audio_device * adev ,bool value);
+void voip_forbid_cancel(struct tiny_audio_device * adev,int delay);
+
 
 
 //#ifdef __cplusplus
@@ -2288,7 +2293,7 @@ static void * vbc_ctl_modem_monitor_routine(void *arg)
     ALOGD("vbc_ctl_modem_monitor_routine in");
     if( !adev) {
             ALOGD("vbc_ctl_modem_monitor_routine:error adev is null");
-            return -1;
+            return NULL;
     }
 reconnect:
     do {

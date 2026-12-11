@@ -1,3 +1,6 @@
+#include <cutils/properties.h>
+#include <string.h>
+#include <stdio.h>
 /*
  * Copyright (C) 2012 The Android Open Source Project *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,6 +26,7 @@
 #include <dlfcn.h>
 
 #include <system/audio.h>
+#include "sprd_audio_compat.h"
 
 #include <sys/mman.h>
 #include <eng_audio.h>

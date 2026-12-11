@@ -36,6 +36,7 @@ endif
 LOCAL_MODULE := libnvexchange
 
 LOCAL_MODULE_TAGS := optional
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 

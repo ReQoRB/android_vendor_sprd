@@ -41,6 +41,7 @@ volatile int log_level = 4;
 
 #include <hardware/hardware.h>
 #include <system/audio.h>
+#include "sprd_audio_compat.h"
 #include <hardware/audio.h>
 
 #include <expat.h>
@@ -157,7 +158,7 @@ volatile int log_level = 4;
 #define PORT_MM 0
 #define PORT_MODEM 1
 #define PORT_FM 4
-#define PORT_MM_C 2
+#define PORT_MM_C 0 /* REQO v48: j3x3g AUDIIS0 capture port */
 
 
 /* constraint imposed by VBC: all period sizes must be multiples of 160 */
@@ -177,7 +178,7 @@ volatile int log_level = 4;
 /* number of periods for low power playback */
 #define PLAYBACK_LONG_PERIOD_COUNT 2
 /* number of pseudo periods for low latency playback */
-#define PLAYBACK_SHORT_PERIOD_COUNT   3      /*4*/
+#define PLAYBACK_SHORT_PERIOD_COUNT   6      /* REQO v53: anti-underrun buffer (174 ms) */
 /* number of periods for capture */
 #define CAPTURE_PERIOD_COUNT 3
 /* minimum sleep time in out_write() when write threshold is not reached */
@@ -791,6 +792,13 @@ struct tiny_stream_in {
     void *pFMBuffer;
     record_nr_handle rec_nr_handle;
     transform_handle Tras48To44;
+    /* REQO v50: single-mic capture DSP state */
+    unsigned int dsp_rate;
+    float dsp_hp_x[2], dsp_hp_y[2];
+    float dsp_bq1_x1[2], dsp_bq1_x2[2], dsp_bq1_y1[2], dsp_bq1_y2[2];
+    float dsp_bq2_x1[2], dsp_bq2_x2[2], dsp_bq2_y1[2], dsp_bq2_y2[2];
+    float dsp_env;
+    float dsp_gain;
 };
 
 struct config_parse_state {
@@ -3455,7 +3463,7 @@ static void audio_bt_sco_thread_destory(struct tiny_audio_device *adev)
     ALOGE("bt sco : duplicate thread destory before");
     ret = pthread_join(adev->bt_sco_manager.dup_thread, NULL);
     ALOGE("bt sco : duplicate thread destory ret is %d", ret);
-    adev->bt_sco_manager.dup_thread = NULL;
+    adev->bt_sco_manager.dup_thread = 0;
 
     pthread_mutex_destroy(&adev->bt_sco_manager.dup_mutex);
     pthread_mutex_destroy(&adev->bt_sco_manager.cond_mutex);
@@ -4252,6 +4260,139 @@ static bool in_bypass_data(struct tiny_stream_in *in,uint32_t frame_size, uint32
         return false;
     }
 }
+
+/* REQO v50: Single-mic j3x3g HPF 90Hz + BW4 LPF 7.5kHz + SoftExp -12dB */
+struct reqo_dsp_cfg {
+    unsigned int rate;
+    int use_lpf;
+    float hp_a;
+    float b0_1, b1_1, b2_1, a1_1, a2_1;
+    float b0_2, b1_2, b2_2, a1_2, a2_2;
+    float env_att, env_rel, g_att, g_rel;
+};
+
+static const struct reqo_dsp_cfg s_reqo_dsp_cfgs[] = {
+    { 48000u, 1, 0.98835620f, 0.12567452f, 0.25134903f, 0.12567452f, -0.62840993f, 0.13110800f, 0.16857581f, 0.33715161f, 0.16857581f, -0.84292914f, 0.51723237f, 0.99480521f, 0.99989584f, 0.99584200f, 0.99988427f },
+    { 44100u, 1, 0.98733952f, 0.14328192f, 0.28656383f, 0.14328192f, -0.53197172f, 0.10509939f, 0.19417797f, 0.38835593f, 0.19417797f, -0.72093666f, 0.49764852f, 0.99434710f, 0.99988663f, 0.99547512f, 0.99987403f },
+    { 32000u, 1, 0.98263540f, 0.23496103f, 0.46992205f, 0.23496103f, -0.10213147f, 0.04197557f, 0.32660641f, 0.65321283f, 0.32660641f, -0.14196734f, 0.44839299f, 0.99221794f, 0.99984376f, 0.99376949f, 0.99982640f },
+    { 22050u, 1, 0.97499560f, 0.43170352f, 0.86340705f, 0.43170352f, 0.60298739f, 0.12382670f, 0.58073469f, 1.16146938f, 0.58073469f, 0.81114857f, 0.51179019f, 0.98872616f, 0.99977327f, 0.99097072f, 0.99974808f },
+    { 16000u, 1, 0.96586356f, 0.55012282f, 1.10024564f, 0.55012282f, 0.95050047f, 0.24999081f, 0.70498976f, 1.40997952f, 0.70498976f, 1.21807907f, 0.60187996f, 0.98449644f, 0.99968755f, 0.98757780f, 0.99965284f },
+    { 8000u, 0, 0.93398079f, 1.00000000f, 0.00000000f, 0.00000000f, 0.00000000f, 0.00000000f, 1.00000000f, 0.00000000f, 0.00000000f, 0.00000000f, 0.00000000f, 0.96923323f, 0.99937520f, 0.97530991f, 0.99930580f },
+};
+
+static void reqo_mic_dsp_reset(struct tiny_stream_in *in)
+{
+    int c;
+    for (c = 0; c < 2; c++) {
+        in->dsp_hp_x[c] = 0.0f;
+        in->dsp_hp_y[c] = 0.0f;
+        in->dsp_bq1_x1[c] = 0.0f;
+        in->dsp_bq1_x2[c] = 0.0f;
+        in->dsp_bq1_y1[c] = 0.0f;
+        in->dsp_bq1_y2[c] = 0.0f;
+        in->dsp_bq2_x1[c] = 0.0f;
+        in->dsp_bq2_x2[c] = 0.0f;
+        in->dsp_bq2_y1[c] = 0.0f;
+        in->dsp_bq2_y2[c] = 0.0f;
+    }
+    in->dsp_env = 0.0f;
+    in->dsp_gain = 1.0f;
+    in->dsp_rate = 0;
+}
+
+static void reqo_mic_dsp_process(struct tiny_stream_in *in, int16_t *pcm, size_t bytes)
+{
+    const struct reqo_dsp_cfg *cfg = &s_reqo_dsp_cfgs[1]; /* fallback 44100 */
+    unsigned int sr = in->requested_rate ? in->requested_rate : 44100u;
+    size_t ch = (in->requested_channels == 2) ? 2 : 1;
+    size_t frames = (bytes / sizeof(int16_t)) / ch;
+    size_t i, f, c;
+    const float thresh = 85.0f;        /* ~ -51.7 dBFS */
+    const float min_gain = 0.2511886f; /* -12.0 dB floor, never hard-mutes */
+
+    if (!pcm || frames == 0)
+        return;
+
+    for (i = 0; i < sizeof(s_reqo_dsp_cfgs) / sizeof(s_reqo_dsp_cfgs[0]); i++) {
+        if (s_reqo_dsp_cfgs[i].rate == sr) {
+            cfg = &s_reqo_dsp_cfgs[i];
+            break;
+        }
+    }
+
+    if (in->dsp_rate != cfg->rate) {
+        reqo_mic_dsp_reset(in);
+        in->dsp_rate = cfg->rate;
+    }
+
+    for (f = 0; f < frames; f++) {
+        float y_ch[2];
+        float frame_peak = 0.0f;
+        float target, env, gain;
+
+        for (c = 0; c < ch; c++) {
+            float x = (float)pcm[f * ch + c];
+            float hp = cfg->hp_a * (in->dsp_hp_y[c] + x - in->dsp_hp_x[c]);
+            float y = hp;
+            in->dsp_hp_x[c] = x;
+            in->dsp_hp_y[c] = hp;
+
+            if (cfg->use_lpf) {
+                float y1 = cfg->b0_1 * hp + cfg->b1_1 * in->dsp_bq1_x1[c] + cfg->b2_1 * in->dsp_bq1_x2[c]
+                           - cfg->a1_1 * in->dsp_bq1_y1[c] - cfg->a2_1 * in->dsp_bq1_y2[c];
+                in->dsp_bq1_x2[c] = in->dsp_bq1_x1[c];
+                in->dsp_bq1_x1[c] = hp;
+                in->dsp_bq1_y2[c] = in->dsp_bq1_y1[c];
+                in->dsp_bq1_y1[c] = y1;
+
+                y = cfg->b0_2 * y1 + cfg->b1_2 * in->dsp_bq2_x1[c] + cfg->b2_2 * in->dsp_bq2_x2[c]
+                    - cfg->a1_2 * in->dsp_bq2_y1[c] - cfg->a2_2 * in->dsp_bq2_y2[c];
+                in->dsp_bq2_x2[c] = in->dsp_bq2_x1[c];
+                in->dsp_bq2_x1[c] = y1;
+                in->dsp_bq2_y2[c] = in->dsp_bq2_y1[c];
+                in->dsp_bq2_y1[c] = y;
+            }
+
+            y_ch[c] = y;
+            if (y < 0.0f) {
+                if (-y > frame_peak) frame_peak = -y;
+            } else {
+                if (y > frame_peak) frame_peak = y;
+            }
+        }
+
+        env = in->dsp_env;
+        if (frame_peak > env)
+            env = cfg->env_att * env + (1.0f - cfg->env_att) * frame_peak;
+        else
+            env = cfg->env_rel * env + (1.0f - cfg->env_rel) * frame_peak;
+        if (env < 1e-12f)
+            env = 0.0f;
+        in->dsp_env = env;
+
+        if (env >= thresh) {
+            target = 1.0f;
+        } else {
+            float ratio = env / thresh;
+            target = min_gain + (1.0f - min_gain) * (ratio * ratio);
+        }
+
+        gain = in->dsp_gain;
+        if (target > gain)
+            gain = cfg->g_att * gain + (1.0f - cfg->g_att) * target;
+        else
+            gain = cfg->g_rel * gain + (1.0f - cfg->g_rel) * target;
+        in->dsp_gain = gain;
+
+        for (c = 0; c < ch; c++) {
+            float out = y_ch[c] * gain;
+            if (out > 32767.0f) out = 32767.0f;
+            else if (out < -32768.0f) out = -32768.0f;
+            pcm[f * ch + c] = (int16_t)(out >= 0.0f ? (out + 0.5f) : (out - 0.5f));
+        }
+    }
+}
+
 static ssize_t read_pcm_data(void *stream, void* buffer,
         size_t bytes)
 {
@@ -4419,7 +4560,9 @@ static ssize_t in_read(struct audio_stream_in *stream, void* buffer,
         {
             LOG_V("do rec_proc");
             ret = read_pcm_data(in, buffer, bytes);
+            /* REQO v48: single-mic j3x3g noise gate bypass
             aud_rec_do_process(buffer, bytes, in->proc_buf, in->proc_buf_size);
+            */
         }
     }
     else
@@ -4461,6 +4604,21 @@ static ssize_t in_read(struct audio_stream_in *stream, void* buffer,
     //mute input data will cause voice record no sound
     if (ret == 0 && adev->mic_mute && !adev->call_start){
         memset(buffer, 0, bytes);
+    }
+    /* REQO v50: Apply clean HPF+LPF+SoftExp only on normal builtin/back mic capture */
+    {
+        unsigned int dev_bits = ((unsigned int)(in->device ? in->device : adev->in_devices)) & 0x7FFFFFFFu;
+        if (in->pop_mute) {
+            reqo_mic_dsp_reset(in);
+        } else if (ret == 0 && !adev->call_start && !adev->mic_mute &&
+                   !in->is_voip && !in->is_bt_sco && !in->is_fm &&
+                   !(dev_bits & ((AUDIO_DEVICE_IN_VOICE_CALL |
+                                  AUDIO_DEVICE_IN_WIRED_HEADSET |
+                                  AUDIO_DEVICE_IN_BLUETOOTH_SCO_HEADSET) & 0x7FFFFFFFu)) &&
+                   (dev_bits & ((AUDIO_DEVICE_IN_BUILTIN_MIC |
+                                 AUDIO_DEVICE_IN_BACK_MIC) & 0x7FFFFFFFu))) {
+            reqo_mic_dsp_process(in, (int16_t *)buffer, bytes);
+        }
     }
     //BLUE_TRACE("in_read final OK, bytes=%d", bytes);
 
@@ -4766,7 +4924,7 @@ static void audiodebug_process(struct tiny_audio_device *adev,struct str_parms *
             }
             write(modem->i2s_btsco_fm->ctrl_file_fd,"1",1);
         }else{
-            int i2s_ctrl;
+            FILE *i2s_ctrl = NULL;
             char * i2s_ctrl_value="1";
             adev->i2sfm_flag=0;
             i2s_ctrl = fopen("/proc/pin_switch/iis0_sys_sel/vbc_iis0","wb");
@@ -4781,10 +4939,10 @@ static void audiodebug_process(struct tiny_audio_device *adev,struct str_parms *
     //Audio HAL debug for Music/Vaudio/SCO/BT SCO/WAV/Cache /Log Level.
     ret = str_parms_get_str(parms, "hal_debug", value, sizeof(value));
     if (ret >= 0) {
-        int hal_audio_ctrl;
+        FILE *hal_audio_ctrl = NULL;
         pthread_mutex_lock(&adev->lock);
         hal_audio_ctrl = fopen("/dev/pipe/mmi.audio.ctrl","wb");
-        if(hal_audio_ctrl < 0){
+        if(hal_audio_ctrl == NULL){
             ALOGE("%s, open pipe error!! ",__func__);
         }
         if(hal_audio_ctrl  != NULL){

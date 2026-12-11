@@ -35,6 +35,7 @@ LOCAL_MODULE := libbt-bqb
 LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE_CLASS := STATIC_LIBRARIES
 LOCAL_MULTILIB := 32
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign -Wno-format
 include $(BUILD_STATIC_LIBRARY)
 
 

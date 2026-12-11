@@ -45,6 +45,17 @@ extern "C" {
 }
 #endif
 
+#ifndef AUTO_LOW_LIGHT_SET
+#define AUTO_LOW_LIGHT_SET 1251
+#endif
+#ifndef MULTI_FRAME_SHOT_START
+#define MULTI_FRAME_SHOT_START 1252
+#endif
+#ifndef HDR_PICTURE_MODE_CHANGE
+#define HDR_PICTURE_MODE_CHANGE 1253
+#endif
+
+
 namespace android {
 
 /**********************Macro Define**********************/
@@ -57,6 +68,8 @@ namespace android {
 #define LOGD ALOGD
 #else
 #include "cmr_common.h"
+
+
 
 #define LOGV CMR_LOGV
 #define LOGE CMR_LOGE
@@ -134,7 +147,7 @@ bool gIsApctRead = false;
 
 gralloc_module_t const* SprdCameraHardware::mGrallocHal = NULL;
 
-const CameraInfo SprdCameraHardware::kCameraInfo[] = {
+const struct camera_info SprdCameraHardware::kCameraInfo[] = {
 	{
 		CAMERA_FACING_BACK,
 		90,/*orientation*/
@@ -147,7 +160,7 @@ const CameraInfo SprdCameraHardware::kCameraInfo[] = {
 #endif
 };
 
-const CameraInfo SprdCameraHardware::kCameraInfo3[] = {
+const struct camera_info SprdCameraHardware::kCameraInfo3[] = {
 	{
 		CAMERA_FACING_BACK,
 		90,/*orientation*/
@@ -265,9 +278,9 @@ bool getApctCamInitSupport()
 int SprdCameraHardware::getCameraInfo(int cameraId, struct camera_info *cameraInfo)
 {
 	if (1 == getPropertyAtv()) {
-		memcpy(cameraInfo, &kCameraInfo3[cameraId], sizeof(CameraInfo));
+		memcpy(cameraInfo, &kCameraInfo3[cameraId], sizeof(struct camera_info));
 	} else {
-		memcpy(cameraInfo, &kCameraInfo[cameraId], sizeof(CameraInfo));
+		memcpy(cameraInfo, &kCameraInfo[cameraId], sizeof(struct camera_info));
 	}
 	return 0;
 }
@@ -6512,7 +6525,7 @@ void SprdCameraHardware::sendPreviewFrameToVideo(struct camera_frame_type *frame
 	height = frame->height;
 	if (mIsStoreMetaData) {
 		uint32_t tmpIndex = frame->order_buf_id;
-		uint32_t *data = (uint32_t *)mMetadataHeap->data + offset * METADATA_SIZE / 4;
+		uint32_t *data = (uint32_t *)((uint8_t *)mMetadataHeap->data) + offset * METADATA_SIZE / 4;
 		*data++ = kMetadataBufferTypeCameraSource;
 		*data++ = frame->y_phy_addr;
 		*data++ = (uint32_t)frame->y_vir_addr;
@@ -6769,8 +6782,9 @@ void SprdCameraHardware::receivePreviewFrame(struct camera_frame_type *frame)
 
 	ssize_t offset = frame->buf_id;
 	camera_frame_metadata_t metadata;
-	metadata.light_condition = frame->lls_info;
-	LOGI("receivePreviewFrame lls_info = %d frame->type = %d", metadata.light_condition, frame->type);
+// [LineageOS-14.1 ABI] 	frame->lls_info = frame->lls_info;
+	(void)frame->lls_info;
+	LOGI("receivePreviewFrame lls_info = %d frame->type = %d", frame->lls_info, frame->type);
 	camera_face_t face_info[FACE_DETECT_NUM];
 	uint32_t k = 0;
 	int width, height, frame_size;
@@ -7023,14 +7037,14 @@ void SprdCameraHardware::receiveRawPicture(struct camera_frame_type *frame)
 				if (mMsgEnabled & CAMERA_MSG_COMPRESSED_IMAGE){
 					camera_memory_t *mem = mGetMemory_cb(-1, frame_size * 3 / 2, 1, 0);
 					memcpy(mem->data, (void*)(frame->y_vir_addr), frame_size);
-					memcpy(mem->data + frame_size, (void*)(frame->uv_vir_addr), frame_size >> 1);
+					memcpy(((uint8_t *)mem->data) + frame_size, (void*)(frame->uv_vir_addr), frame_size >> 1);
 					mData_cb(CAMERA_MSG_COMPRESSED_IMAGE,mem, 0, NULL, mUser );
 					mem->release(mem);
 				}
 			} else {
 				camera_memory_t *mem = mGetMemory_cb(-1, frame_size * 3 / 2, 1, 0);
 				memcpy(mem->data, (void*)(frame->y_vir_addr), frame_size);
-				memcpy(mem->data + frame_size, (void*)(frame->uv_vir_addr), frame_size >> 1);
+				memcpy(((uint8_t *)mem->data) + frame_size, (void*)(frame->uv_vir_addr), frame_size >> 1);
 				mData_cb(CAMERA_MSG_COMPRESSED_IMAGE,mem, 0, NULL, mUser );
 				mem->release(mem);
 			}
@@ -7190,7 +7204,7 @@ void SprdCameraHardware::receiveJpegPicture(struct camera_frame_type *frame)
 				camera_memory_t *mem = mGetMemory_cb(-1, (mJpegSize+isp_info_size), 1, 0);
 				memcpy(mem->data, encInfo->outPtr, mJpegSize);
 				if (isp_info_addr) {
-					memcpy((mem->data+mJpegSize),isp_info_addr,isp_info_size);
+					memcpy((((uint8_t *)mem->data) +mJpegSize),isp_info_addr,isp_info_size);
 				}
 				mData_cb(CAMERA_MSG_COMPRESSED_IMAGE,mem, 0, NULL, mUser );
 				mem->release(mem);
@@ -7199,7 +7213,7 @@ void SprdCameraHardware::receiveJpegPicture(struct camera_frame_type *frame)
 			camera_memory_t *mem = mGetMemory_cb(-1, (mJpegSize+isp_info_size), 1, 0);
 			memcpy(mem->data, encInfo->outPtr, mJpegSize);
 			if (isp_info_addr) {
-				memcpy((mem->data+mJpegSize),isp_info_addr,isp_info_size);
+				memcpy((((uint8_t *)mem->data) +mJpegSize),isp_info_addr,isp_info_size);
 			}
 			mData_cb(CAMERA_MSG_COMPRESSED_IMAGE,mem, 0, NULL, mUser );
 			mem->release(mem);

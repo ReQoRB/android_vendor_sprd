@@ -35,6 +35,7 @@ LOCAL_SHARED_LIBRARIES := liblog libc libcutils liblog libtinyalsa libaudioutils
 LOCAL_MODULE := libnxppa
 
 LOCAL_MODULE_TAGS := optional
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 
@@ -65,6 +66,7 @@ LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
 
 LOCAL_MODULE:= libpaFmTrack
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 
@@ -89,6 +91,7 @@ LOCAL_PRELINK_MODULE := false
 
 
 LOCAL_MODULE:= libfminterface
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 

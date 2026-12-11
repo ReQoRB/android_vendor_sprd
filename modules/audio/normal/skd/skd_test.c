@@ -24,6 +24,7 @@
 
 #include <hardware/hardware.h>
 #include <system/audio.h>
+#include "sprd_audio_compat.h"
 #include <hardware/audio.h>
 
 #include <expat.h>

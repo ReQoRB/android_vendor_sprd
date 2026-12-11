@@ -125,6 +125,8 @@ endif
 LOCAL_MODULE := engpc
 LOCAL_MODULE_TAGS := optional
 LOCAL_MULTILIB := 32
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign -Wno-format
 include $(BUILD_EXECUTABLE)
 #include $(BUILD_SHARED_LIBRARY)
 include $(call all-makefiles-under,$(LOCAL_PATH))

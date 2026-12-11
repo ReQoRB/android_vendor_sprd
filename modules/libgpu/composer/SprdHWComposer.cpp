@@ -704,6 +704,7 @@ static int hwc_setCursorPositionAsync(hwc_composer_device_1* dev, int disp, int 
     return status;
 }
 
+#if 0
 static int hwc_getBuiltInDisplayNum(hwc_composer_device_1* dev, uint32_t *number)
 {
     int status = -EINVAL;
@@ -719,6 +720,7 @@ static int hwc_getBuiltInDisplayNum(hwc_composer_device_1* dev, uint32_t *number
 
     return status;
 }
+#endif
 
 static int hwc_prepareDisplays(hwc_composer_device_1 *dev, size_t numDisplays, hwc_display_contents_1_t **displays)
 {
@@ -823,7 +825,7 @@ static int hwc_device_open(const struct hw_module_t* module, const char* name, s
 #ifdef __LP64__
     HWC->hwc_composer_device_1_t::setCursorPositionAsync = hwc_setCursorPositionAsync;
 #endif
-    HWC->hwc_composer_device_1_t::getBuiltInDisplayNum = hwc_getBuiltInDisplayNum;
+    //HWC->hwc_composer_device_1_t::getBuiltInDisplayNum = hwc_getBuiltInDisplayNum;
 
     *device = &HWC->hwc_composer_device_1_t::common;
 

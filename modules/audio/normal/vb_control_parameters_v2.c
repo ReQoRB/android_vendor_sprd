@@ -18,6 +18,7 @@
 #include <time.h>
 #include <signal.h>
 #include <sys/time.h>
+#include "sprd_audio_compat.h"
 
 
 //#ifdef __cplusplus

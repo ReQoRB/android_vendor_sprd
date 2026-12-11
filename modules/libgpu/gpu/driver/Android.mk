@@ -1,3 +1,5 @@
+# REQO_J3X3G_GUARD
+ifneq ($(TARGET_DEVICE),j3x3g)
 
 LOCAL_PATH:= $(call my-dir)
 
@@ -37,3 +39,5 @@ endif
 include $(BUILD_PREBUILT)
 endif
 
+
+endif # REQO_J3X3G_GUARD

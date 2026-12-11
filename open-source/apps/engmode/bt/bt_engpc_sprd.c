@@ -1,3 +1,21 @@
+#include <stdint.h>
+#include <string.h>
+int engpc_bt_dut_mode_get_rx_data(char *buf, uint16_t len, uint16_t *result_len);
+int engpc_bt_le_test_mode(uint16_t opcode, uint8_t *buf, uint8_t len);
+#include <stdint.h>
+#include <string.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdint.h>
+#include <string.h>
 #include <fcntl.h>
 #include <hardware/bluetooth.h>
 #include <stdio.h>
@@ -333,7 +351,7 @@ void bt_eut_parse(char *buf, char *rsp) {
         //-----------------------------------------------------
         default:
             strcpy(rsp, "can not match the at command");
-            return 0;
+            return;
     }
 }
 

@@ -140,7 +140,7 @@ mali-$(CONFIG_MALI400_UMP) += linux/mali_memory_ump.o
 mali-$(CONFIG_MALI_DVFS) += common/mali_dvfs_policy.o
 
 # Tell the Linux build system from which .o file to create the kernel module
-obj-$(CONFIG_MALI400) := mali.o
+obj-m += mali.o
 
 ccflags-y += $(EXTRA_DEFINES)
 

@@ -174,15 +174,15 @@ struct private_handle_t
 	int     flags;
 	int     usage;
 	int     size;
-	int     width;
-	int     height;
-	int     format;
-	int     stride;
 	union
 	{
 		void   *base;
 		uint64_t padding;
 	};
+	int     width;
+	int     height;
+	int     format;
+	int     stride;
 	int     lockState;
 	int     writeOwner;
 	int     pid;
@@ -195,14 +195,15 @@ struct private_handle_t
 	int     ump_mem_handle;
 #endif
 
+#if GRALLOC_ARM_DMA_BUF_MODULE
+	ion_user_handle_t ion_hnd;
+#endif
+
 	// Following members is for framebuffer only
 	int     fd;
 	int     offset;
 	unsigned long phyaddr;
 
-#if GRALLOC_ARM_DMA_BUF_MODULE
-	ion_user_handle_t ion_hnd;
-#endif
 
 #if GRALLOC_ARM_DMA_BUF_MODULE
 #define GRALLOC_ARM_NUM_FDS 1
@@ -224,11 +225,11 @@ struct private_handle_t
 		flags(flags),
 		usage(usage),
 		size(size),
+		base(base),
 		width(0),
 		height(0),
 		format(0),
 		stride(0),
-		base(base),
 		lockState(lock_state),
 		writeOwner(0),
 		pid(getpid()),
@@ -256,11 +257,11 @@ struct private_handle_t
 		flags(flags),
 		usage(usage),
 		size(size),
+		base(base),
 		width(0),
 		height(0),
 		format(0),
 		stride(0),
-		base(base),
 		lockState(lock_state),
 		writeOwner(0),
 		pid(getpid()),
@@ -289,11 +290,11 @@ struct private_handle_t
 		flags(flags),
 		usage(usage),
 		size(size),
+		base(base),
 		width(0),
 		height(0),
 		format(0),
 		stride(0),
-		base(base),
 		lockState(lock_state),
 		writeOwner(0),
 		pid(getpid()),

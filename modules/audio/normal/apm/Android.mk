@@ -29,6 +29,7 @@ include $(CLEAR_VARS)
 
   LOCAL_C_INCLUDES += \
     frameworks/av/services/volumemanager
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
   include $(BUILD_SHARED_LIBRARY)
 
@@ -52,5 +53,6 @@ LOCAL_MODULE := audio_policy.$(TARGET_BOARD_PLATFORM)
 LOCAL_MODULE_RELATIVE_PATH := hw
 
 LOCAL_MODULE_TAGS := optional
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)

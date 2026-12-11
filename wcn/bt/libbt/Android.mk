@@ -43,6 +43,7 @@ LOCAL_MODULE_OWNER := sprd
 LOCAL_PROPRIETARY_MODULE := true
 
 include $(LOCAL_PATH)/vnd_buildcfg.mk
+LOCAL_CFLAGS += -Wno-pointer-bool-conversion
 
 include $(BUILD_SHARED_LIBRARY)
 

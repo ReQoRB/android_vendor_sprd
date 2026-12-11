@@ -601,6 +601,7 @@ int MemoryHeapIon::Free_iova(int master_id, int buffer_fd,
     return 0;
 }
 
+#ifdef ION_SPRD_CUSTOM_MAP_KERNEL
 int MemoryHeapIon::get_kaddr(uint64_t *kaddr, size_t *size) {
     if (mIonDeviceFd < 0) {
         ALOGE("%s:open dev ion error!",__func__);
@@ -699,6 +700,33 @@ int MemoryHeapIon::Free_kaddr(int buffer_fd) {
 
     return 0;
 }
+#else
+int MemoryHeapIon::get_kaddr(uint64_t *kaddr, size_t *size) {
+    (void)kaddr;
+    (void)size;
+    ALOGW("%s: ION_SPRD_CUSTOM_MAP_KERNEL not supported by kernel", __func__);
+    return -EINVAL;
+}
+
+int MemoryHeapIon::free_kaddr() {
+    ALOGW("%s: ION_SPRD_CUSTOM_MAP_KERNEL not supported by kernel", __func__);
+    return -EINVAL;
+}
+
+int MemoryHeapIon::Get_kaddr(int buffer_fd, uint64_t *kaddr, size_t *size) {
+    (void)buffer_fd;
+    (void)kaddr;
+    (void)size;
+    ALOGW("%s: ION_SPRD_CUSTOM_MAP_KERNEL not supported by kernel", __func__);
+    return -EINVAL;
+}
+
+int MemoryHeapIon::Free_kaddr(int buffer_fd) {
+    (void)buffer_fd;
+    ALOGW("%s: ION_SPRD_CUSTOM_MAP_KERNEL not supported by kernel", __func__);
+    return -EINVAL;
+}
+#endif
 
 bool MemoryHeapIon::IOMMU_is_enabled(int master_id)
 {

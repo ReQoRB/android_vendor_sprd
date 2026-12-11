@@ -20,6 +20,7 @@ LOCAL_SHARED_LIBRARIES += libcutils   \
                           libutils    \
                           libhardware \
                           libmedia
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign -Wno-format
 include $(BUILD_SHARED_LIBRARY)
 
 

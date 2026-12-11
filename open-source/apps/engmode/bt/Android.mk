@@ -33,6 +33,7 @@ LOCAL_SHARED_LIBRARIES += libcutils   \
                           libhardware_legacy \
                           libdl
 
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign -Wno-format
 include $(BUILD_SHARED_LIBRARY)
 endif
 
@@ -63,6 +64,7 @@ LOCAL_SHARED_LIBRARIES += libcutils   \
                           libhardware \
                           libhardware_legacy \
 			  libcutils
+LOCAL_CLANG_CFLAGS += -Wno-return-type -Wno-missing-braces -Wno-pointer-sign -Wno-format
 include $(BUILD_SHARED_LIBRARY)
 
 endif

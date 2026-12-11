@@ -1,3 +1,8 @@
+#include <cutils/properties.h>
+#define _GNU_SOURCE
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 #include <stdio.h>
 #include <unistd.h>
 #include <termios.h>
@@ -397,7 +402,7 @@ void init_umts_router(char *path)
     at_smd_fd = open("/dev/ptmx", 2);
     grantpt(at_smd_fd);
     unlockpt(at_smd_fd);
-    name = ptsname(at_smd_fd);
+    name = (char *)(intptr_t)(ptsname(at_smd_fd));
     unlink(path);
     ENG_LOG("[%d]%s --> %s\n", at_smd_fd, path, name);
 
@@ -549,7 +554,7 @@ void direct_write(char* rsp)
         ENG_LOG("%s: eng ATD response \n", __FUNCTION__);
     }
 
-    return 0;
+    return;
 }
 
 int eng_atd_direct_write(int chan)

@@ -169,7 +169,7 @@ const SENSOR_MATCH_T main_sensor_infor_tab[]=
 	//{"ov2640_yuv", &g_OV2640_yuv_info},
 	{"HM2058_yuv", &g_HM2058_yuv_info},
 #endif
-	PNULL
+	{"", NULL}
 };
 
 const SENSOR_MATCH_T sub_sensor_infor_tab[]=
@@ -202,18 +202,18 @@ const SENSOR_MATCH_T sub_sensor_infor_tab[]=
 	{"ov2680_mipi_raw", &g_ov2680_mipi_raw_info},
 #endif
 #endif
-	PNULL
+	{"", NULL}
 };
 const SENSOR_MATCH_T dev2_sensor_infor_tab[]=
 {
        {"imx132_mipi_raw", &g_imx132_mipi_raw_info},
-	   	PNULL
+	{"", NULL}
 };
 
 const SENSOR_MATCH_T atv_infor_tab[]=
 {
 	//&g_nmi600_yuv_info, //&g_tlg1120_yuv_info,
-	PNULL
+	{"", NULL}
 };
 
 /*
@@ -243,7 +243,7 @@ const SENSOR_MATCH_T  at_main_sensor_infor_tab[]=
          {"ov8858_mipi_raw", &g_ov8858_mipi_raw_info},
 #endif
 #endif
-PNULL
+	{"", NULL}
 
 };
 const SENSOR_MATCH_T  at_sub_sensor_infor_tab[]=
@@ -269,19 +269,19 @@ const SENSOR_MATCH_T  at_sub_sensor_infor_tab[]=
 #endif
 
 #endif
-PNULL
+	{"", NULL}
 
 };
 const SENSOR_MATCH_T  at_dev2_sensor_infor_tab[]=
 {
-PNULL
+	{"", NULL}
 };
 
 const SENSOR_MATCH_T at_atv_infor_tab[]=
 {
 	//{"nmi600_yuv", &g_nmi600_yuv_info},
 	//{"tlg1120_yuv", &g_tlg1120_yuv_info},  bonnie
-	PNULL
+	{"", NULL}
 };
 
 /*

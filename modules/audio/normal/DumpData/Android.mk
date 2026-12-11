@@ -20,6 +20,7 @@ LOCAL_SHARED_LIBRARIES :=  liblog libcutils libexpat libdl
 
 LOCAL_MODULE:= libdumpdata
 LOCAL_MODULE_TAGS := optional
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_SHARED_LIBRARY)
 

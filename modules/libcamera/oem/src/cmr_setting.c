@@ -1680,7 +1680,7 @@ static cmr_int setting_set_preview_format(struct setting_component *cpt,
 	struct setting_hal_param    *hal_param = get_hal_param(cpt, parm->camera_id);
 
 	hal_param->preview_format = get_image_format_from_param(parm->cmd_type_value);
-	CMR_LOGD("format=%ld", hal_param->preview_format);
+	CMR_LOGD(" format=%ld", hal_param->preview_format);
 	return ret;
 }
 
@@ -1715,7 +1715,7 @@ static cmr_int setting_set_capture_format(struct setting_component *cpt,
 
 	hal_param->capture_format = get_image_format_from_param(parm->cmd_type_value);
 
-	CMR_LOGD("format=%ld", hal_param->capture_format);
+	CMR_LOGD(" format=%ld", hal_param->capture_format);
 	return ret;
 }
 

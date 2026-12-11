@@ -25,6 +25,7 @@ LOCAL_MODULE := libtfahal
 LOCAL_SHARED_LIBRARIES:= libcutils libutils
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_STATIC_LIBRARY)
 
@@ -46,6 +47,7 @@ LOCAL_SHARED_LIBRARIES:= libcutils libutils
 LOCAL_STATIC_LIBRARIES:= libtfahal
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_STATIC_LIBRARY)
 
@@ -67,6 +69,7 @@ LOCAL_SHARED_LIBRARIES:= libcutils libutils
 LOCAL_STATIC_LIBRARIES:= libtfahal libtfa98xx
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_STATIC_LIBRARY)
 
@@ -85,6 +88,7 @@ LOCAL_SHARED_LIBRARIES:= libcutils libutils
 LOCAL_STATIC_LIBRARIES:= libtfasrv libtfa98xx libtfahal
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_EXECUTABLE)
 
@@ -105,6 +109,7 @@ LOCAL_SHARED_LIBRARIES:= libcutils libutils
 LOCAL_STATIC_LIBRARIES:= libtfasrv libtfa98xx libtfahal
 LOCAL_MODULE_TAGS := optional
 LOCAL_PRELINK_MODULE := false
+LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
 include $(BUILD_EXECUTABLE)
 

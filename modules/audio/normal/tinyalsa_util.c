@@ -32,8 +32,12 @@
 
 #include <linux/ioctl.h>
 #include <sound/asound.h>
+#include <tinyalsa/asoundlib.h>
+void tinymix_detail_control(struct mixer *mixer, const char *control, int print_all,char * buf, unsigned int *bytes);
+
 
 /* Mixer control types */
+#if 0 /* SPRD_DUP_MIXER_CTL_TYPE */
 enum mixer_ctl_type {
     MIXER_CTL_TYPE_BOOL,
     MIXER_CTL_TYPE_INT,
@@ -45,6 +49,7 @@ enum mixer_ctl_type {
 
     MIXER_CTL_TYPE_MAX,
 };
+#endif
 
 #define ALSA_DEVICE_DIRECTORY "/dev/snd/"
 
@@ -134,7 +139,7 @@ static int get_snd_card_name(int card, char *name)
         cur1 = snprintf(buf+cur,size,"%d\t%s\t%d\t%-40s", i, type, num_values, name);
         cur_len = size - (cur+cur1);
         tinymix_detail_control(mixer, name, 0,buf+cur+cur1,&cur_len);
-        ALOGD(buf+cur);
+        ALOGD("%s", buf+cur);
         cur += (cur1 +cur_len);
     }
     *bytes = cur;

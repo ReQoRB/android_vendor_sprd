@@ -51,7 +51,7 @@ $(warning "You have specified the CPU variable which is no longer in used. Use T
 endif
 
 # Include the mapping between TARGET_PLATFORM and KDIR + MALI_PLATFORM
--include MALI_CONFIGURATION
+-include $(M)/MALI_CONFIGURATION
 export KDIR ?= $(KDIR-$(TARGET_PLATFORM))
 export MALI_PLATFORM ?= $(MALI_PLATFORM-$(TARGET_PLATFORM))
 
@@ -180,7 +180,7 @@ endif
 
 all: $(UMP_SYMVERS_FILE)
 	$(MAKE) ARCH=$(ARCH) -C $(KDIR) M=$(CURDIR) modules
-	@rm $(FILES_PREFIX)__malidrv_build_info.c $(FILES_PREFIX)__malidrv_build_info.o
+	@rm -f $(FILES_PREFIX)__malidrv_build_info.c $(FILES_PREFIX)__malidrv_build_info.o
 
 clean:
 	$(MAKE) ARCH=$(ARCH) -C $(KDIR) M=$(CURDIR) clean
