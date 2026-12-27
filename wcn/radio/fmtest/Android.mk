@@ -9,6 +9,6 @@ LOCAL_SHARED_LIBRARIES := \
 		libcutils
 
 LOCAL_MODULE := fmtest
-LOCAL_MODULE_TAGS := debug
+LOCAL_MODULE_TAGS := optional
 
 include $(BUILD_EXECUTABLE)

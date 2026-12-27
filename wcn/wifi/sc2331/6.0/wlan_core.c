@@ -70,7 +70,10 @@ void core_up(void)
 }
 void core_down(void)
 {
-	down(&(g_wlan.wlan_core.sem));
+	while (down_interruptible(&(g_wlan.wlan_core.sem)) != 0) {
+		if (g_wlan.wlan_core.exit_flag || kthread_should_stop())
+			break;
+	}
 }
 
 void core_try_down(int retry)
@@ -85,9 +88,9 @@ void core_try_down(int retry)
 	atomic_set(&(thread->retry), retry);
 	sem_count = g_wlan.wlan_core.sem.count ;
 	do {
-		if (g_wlan.wlan_core.exit_flag)
+		if (g_wlan.wlan_core.exit_flag || kthread_should_stop())
 			break;
-		down(&(g_wlan.wlan_core.sem));
+		core_down();
 	}
 	while(sem_count--);
 	return;
@@ -108,7 +111,10 @@ void trans_up(void )
 }
 void trans_down(void )
 {
-	down(&(g_wlan.wlan_trans.sem));
+	while (down_interruptible(&(g_wlan.wlan_trans.sem)) != 0) {
+		if (g_wlan.wlan_trans.exit_flag || kthread_should_stop())
+			break;
+	}
 }
 
 static void wlan_thread_exit(void)

@@ -306,5 +306,5 @@ const bt_vendor_interface_t BLUETOOTH_VENDOR_LIB_INTERFACE = {
     .init = init,
     .op = op,
     .cleanup = cleanup,
-    .ssr_cleanup = ssr_cleanup,
+    /* [A10-fix-bt] .ssr_cleanup = ssr_cleanup, */
 };

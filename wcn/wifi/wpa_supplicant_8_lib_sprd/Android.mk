@@ -52,4 +52,6 @@ include $(BUILD_STATIC_LIBRARY)
 
 ########################
 
+ifneq ($(wildcard $(WPA_SUPPL_DIR)/wpa_supplicant/wpa_supplicant_conf.mk),)
 include $(WPA_SUPPL_DIR)/wpa_supplicant/wpa_supplicant_conf.mk
+endif

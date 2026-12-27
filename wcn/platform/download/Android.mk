@@ -32,6 +32,9 @@ LOCAL_MODULE := download
 LOCAL_MODULE_TAGS := optional
 
 LOCAL_CLANG_CFLAGS += -Wno-tautological-pointer-compare
+
+# [A10-fix-liblog]
+LOCAL_SHARED_LIBRARIES += liblog
 include $(BUILD_EXECUTABLE)
 
 #build for gnss

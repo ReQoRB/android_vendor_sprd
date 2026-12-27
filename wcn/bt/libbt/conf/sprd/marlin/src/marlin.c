@@ -135,6 +135,8 @@ static const conf_entry_t marlin_table[] = {
     CONF_ITEM_TABLE(g_aEDRChannelpwrvalue, 0, marlin_pskey, 8),
     /*CONF_ITEM_TABLE(g_aLEPowerControlFlag, 0, marlin_pskey, 1),
     CONF_ITEM_TABLE(g_aLEChannelpwrvalue, 0, marlin_pskey, 8)*/
+    {NULL, 0, 0, 0, 0},
+
 };
 
 static void marlin_pskey_dump(void *arg)
@@ -234,6 +236,8 @@ static int get_pskey_size(void)
     return size;
 }
 
+static unsigned char s_bt_core_enable = 0;
+
 static void hw_core_cback(void *p_mem) {
     HC_BT_HDR *p_evt_buf = (HC_BT_HDR *)p_mem;
     char *p_name, *p_tmp;
@@ -251,14 +255,16 @@ static void hw_core_cback(void *p_mem) {
         /* Must free the RX event buffer */
         bt_vendor_cbacks->dealloc(p_evt_buf);
     }
-    if (status) {
-        bt_vendor_cbacks->fwcfg_cb(BT_VND_OP_RESULT_SUCCESS);
-    } else if (status == 0) {
-        bt_vendor_cbacks->epilog_cb(BT_VND_OP_RESULT_SUCCESS);
-    }
+    ALOGI("%s: s_bt_core_enable=%u status=0x%02x", __func__, s_bt_core_enable, status);
+        if (s_bt_core_enable) {
+            bt_vendor_cbacks->fwcfg_cb(BT_VND_OP_RESULT_SUCCESS);
+        } else {
+            bt_vendor_cbacks->epilog_cb(BT_VND_OP_RESULT_SUCCESS);
+        }
 }
 
 static void hw_core_enable(unsigned char enable) {
+    s_bt_core_enable = enable;
     HC_BT_HDR *p_buf = NULL;
     uint8_t *p;
     int i = 0;
