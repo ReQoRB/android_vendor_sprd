@@ -49,6 +49,7 @@ SprdDisplayPlane::SprdDisplayPlane()
       mPlaneUsage(GRALLOC_USAGE_OVERLAY_BUFFER),
       mDisplayBufferIndex(-1),
       mFlushingBufferIndex(-1),
+      mPrevFlushingBufferIndex(-1),
       mPlaneRunThreshold(100),
       mPlaneIdleCount(0),
       mWaitingBuffer(false),
@@ -102,7 +103,7 @@ private_handle_t* SprdDisplayPlane:: createPlaneBuffer(int index)
         return NULL;
     }
 
-    GraphicBufferAllocator::get().allocate(mWidth, mHeight, mFormat, mPlaneUsage, (buffer_handle_t*)&BufHandle, (uint32_t*)&stride, 0, "SPRDHWComposer");
+    GraphicBufferAllocator::get().allocate(mWidth, mHeight, mFormat, 1, mPlaneUsage, (buffer_handle_t*)&BufHandle, (uint32_t*)&stride, 0, "SPRDHWComposer");
     if (BufHandle == NULL)
     {
         ALOGE("SprdDisplayPlane cannot alloc buffer");
@@ -237,7 +238,11 @@ private_handle_t* SprdDisplayPlane::flush()
      *     can not be used.
      *     So here, check the buffer status in error.
      * */
-    if (mFlushingBufferIndex == index)
+    /* J3X3G_FAZ5_18_PLANE_TRIPLE_BUF:
+     * Keep both current (armed for next VSYNC) and previous (active scanout)
+     * plane buffers locked; free only the 2-frames-ago slot so GSP never
+     * overwrites a scanning buffer under ASYNC DPI. */
+    if (mFlushingBufferIndex == index || mPrevFlushingBufferIndex == index)
     {
         ALOGE("SprdDisplayPlane buffer: %d has been in error status", index);
 
@@ -250,10 +255,15 @@ private_handle_t* SprdDisplayPlane::flush()
 
             mSlots[i].mBufferState = BufferSlot::FREE;
         }
+        mPrevFlushingBufferIndex = -1;
     }
-    else if (mFlushingBufferIndex >= 0)
+    else
     {
-        mSlots[mFlushingBufferIndex].mBufferState = BufferSlot::FREE;
+        if (mPrevFlushingBufferIndex >= 0)
+        {
+            mSlots[mPrevFlushingBufferIndex].mBufferState = BufferSlot::FREE;
+        }
+        mPrevFlushingBufferIndex = mFlushingBufferIndex;
     }
 
     /*
@@ -343,6 +353,7 @@ bool SprdDisplayPlane::close()
     }
 
     mFlushingBufferIndex = -1;
+    mPrevFlushingBufferIndex = -1;
 
     InitFlag = false;
 

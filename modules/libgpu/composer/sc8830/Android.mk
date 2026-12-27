@@ -34,6 +34,7 @@ LOCAL_ADDITIONAL_DEPENDENCIES := \
 
 LOCAL_MODULE := sprd_gsp.$(TARGET_BOARD_PLATFORM)
 LOCAL_MODULE_RELATIVE_PATH := hw
+LOCAL_VENDOR_MODULE := true
 
 LOCAL_SHARED_LIBRARIES := liblog
 LOCAL_SRC_FILES := gsp_hal.cpp
@@ -50,6 +51,13 @@ LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/utgard
 endif
 
 LOCAL_MODULE_TAGS := optional
+
+# [A10-fix-ion-inc]
+LOCAL_C_INCLUDES += system/core/libion/include system/core/libion/kernel-headers
+
+# [A10-fix-gsp]
+LOCAL_C_INCLUDES += kernel/samsung/j3x3g/include/video
+LOCAL_CFLAGS += -Wno-error
 include $(BUILD_SHARED_LIBRARY)	
 
 endif

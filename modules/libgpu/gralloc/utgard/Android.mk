@@ -112,5 +112,15 @@ LOCAL_SRC_FILES := \
 	dump_bmp.cpp
 
 #LOCAL_CFLAGS+= -DMALI_VSYNC_EVENT_REPORT_ENABLE
+LOCAL_VENDOR_MODULE := true
+
+LOCAL_HEADER_LIBRARIES += libnativewindow_headers
+LOCAL_CFLAGS += -Wno-error
+
+LOCAL_C_INCLUDES += frameworks/native/libs/arect/include system/core/libsync/include
+
+LOCAL_SHARED_LIBRARIES += libui libnativewindow
+LOCAL_HEADER_LIBRARIES += libnativebase_headers
+LOCAL_C_INCLUDES += frameworks/native/libs/nativebase/include
 include $(BUILD_SHARED_LIBRARY)
 endif

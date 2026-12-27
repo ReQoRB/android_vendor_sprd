@@ -249,9 +249,14 @@ void queryDebugFlag(int *debugFlag)
 
     property_get("debug.hwc.info", value, "0");
 
+    /* J3X3G_FAZ5_14B_DEBUGFLAG_FIX: reset *debugFlag when debug.hwc.info != 1 */
     if (atoi(value) == 1)
     {
         *debugFlag = 1;
+    }
+    else
+    {
+        *debugFlag = 0;
     }
     if (atoi(value) == 2)
     {

@@ -55,6 +55,7 @@ LOCAL_C_INCLUDES += $(TOP)/system/core/adf/libadf/include \
 			$(LOCAL_PATH)/../
 
 LOCAL_MODULE_TAGS := optional
+LOCAL_VENDOR_MODULE := true
 include $(BUILD_SHARED_LIBRARY)	
 
 endif

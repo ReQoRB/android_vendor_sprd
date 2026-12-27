@@ -212,6 +212,18 @@ ifeq ($(strip $(TARGET_DEBUG_CAMERA_SHAKE_TEST)), true)
 endif
 
 LOCAL_MODULE_TAGS := optional
+
+# [A10-fix-hwc]
+LOCAL_C_INCLUDES += \
+    system/core/libion/include \
+    system/core/libion/kernel-headers \
+    system/core/libsync/include \
+    frameworks/native/libs/arect/include \
+    frameworks/native/libs/nativebase/include \
+    kernel/samsung/j3x3g/include/video
+LOCAL_HEADER_LIBRARIES += libnativewindow_headers libnativebase_headers
+LOCAL_CFLAGS += -Wno-error
+LOCAL_SHARED_LIBRARIES += libion
 include $(BUILD_SHARED_LIBRARY)
 
 endif

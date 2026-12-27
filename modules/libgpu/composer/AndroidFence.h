@@ -61,7 +61,10 @@ extern int waitAcquireFence(hwc_display_contents_1_t *list);
 
 extern void closeAcquireFDs(hwc_display_contents_1_t *list);
 
-extern int HWCBufferSyncBuild(hwc_display_contents_1_t *list, int display);
+extern /* J3X3G_FAZ5_14B_EARLY_RELEASE + J3X3G_FAZ5_19_VSYNC_FENCE */
+int HWCBufferSyncBuild(hwc_display_contents_1_t *list, int display,
+                       bool releaseLayersImmediately = false,
+                       bool hwVsyncSignal = false);
 
 extern int FenceWaitForever(const String8& name, int fenceFd);
 

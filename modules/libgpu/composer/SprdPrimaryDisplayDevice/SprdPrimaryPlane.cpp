@@ -161,22 +161,46 @@ void SprdPrimaryPlane::AttachPrimaryLayer(SprdHWLayer *l, bool DirectDisplayFlag
     }
 }
 
-void SprdPrimaryPlane::AttachFramebufferTargetLayer(hwc_layer_1_t *FBTargetLayer)
+/* J3X3G_FAZ5_17_ZEROCOPY_FBTARGET */
+bool SprdPrimaryPlane::AttachFramebufferTargetLayer(hwc_layer_1_t *FBTargetLayer)
 {
+    if (FBTargetLayer == NULL || FBTargetLayer->handle == NULL)
+    {
+        mDisplayFBTargetLayerFlag = false;
+        return false;
+    }
+
     const native_handle_t *pNativeHandle = FBTargetLayer->handle;
     struct private_handle_t *privateH = (struct private_handle_t *)pNativeHandle;
-    unsigned long phy_addr = 0;
-    size_t size = 0;
+    if (!(privateH->flags & private_handle_t::PRIV_FLAGS_USES_PHY))
+    {
+        mDisplayFBTargetLayerFlag = false;
+        return false;
+    }
+
+    unsigned long phy_addr = privateH->phyaddr;
+    if (phy_addr == 0)
+    {
+        size_t size = 0;
+        size_t expected = (size_t)mFBInfo->fb_width * (size_t)mFBInfo->fb_height * 4;
+        if (MemoryHeapIon::Get_phy_addr_from_ion(privateH->share_fd, &phy_addr, &size) != 0 ||
+            phy_addr == 0 || size < expected)
+        {
+            ALOGE("AttachFramebufferTargetLayer: Get_phy_addr_from_ion failed (fd=%d, phy=0x%lx, size=%zu)",
+                  privateH->share_fd, phy_addr, size);
+            mDisplayFBTargetLayerFlag = false;
+            return false;
+        }
+        privateH->phyaddr = phy_addr;
+    }
 
     mDisplayFormat = privateH->format;
-
-    MemoryHeapIon::Get_phy_addr_from_ion(privateH->share_fd, &phy_addr, &size);
-
     mDisplayFBTargetPhyAddr = (unsigned char *)phy_addr;
-
+    mDirectDisplayFlag = false;
     mDisplayFBTargetLayerFlag = true;
 
     ALOGI_IF(mDebugFlag, "FBTargetLayer FB addr:%p", (void *)mDisplayFBTargetPhyAddr);
+    return true;
 }
 
 bool SprdPrimaryPlane::SetDisplayParameters(hwc_layer_1_t *AndroidLayer)

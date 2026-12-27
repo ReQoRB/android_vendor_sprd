@@ -22,7 +22,7 @@
 #include <stdlib.h>
 #include <sys/ioctl.h>
 #include <linux/fb.h>
-#include <linux/sync.h>
+#include <android/sync.h>
 #include <cutils/log.h>
 #include <cutils/atomic.h>
 #include <cutils/properties.h>
@@ -115,7 +115,7 @@ typedef android::Vector<int> FD_FiFo;
 
 // numbers of buffers for page flipping
 //#define DEBUG_FB_POST
-#define DEBUG_FB_POST_1SECOND
+//#define DEBUG_FB_POST_1SECOND
 #define NUM_BUFFERS NUM_FB_BUFFERS
 
 
@@ -571,10 +571,32 @@ static int fb_post(struct framebuffer_device_t* dev, buffer_handle_t buffer)
 		m->base.lock(&m->base, buffer, GRALLOC_USAGE_SW_READ_RARELY,
 		             0, 0, m->info.xres, m->info.yres, &buffer_vaddr);
 
-		memcpy(fb_vaddr, buffer_vaddr, m->finfo.line_length * m->info.yres);
+        /* J3X3G_FAZ5_14_FBPOST_TRIPLE_PAN:
+         * Use full m->numBuffers (3-buffer ring: 0/1280/2560) and direct
+         * FBIOPAN_DISPLAY (with FBIOPUT_VSCREENINFO fallback). */
+        const size_t frame_bytes = m->finfo.line_length * m->info.yres;
+        const uint32_t total_bufs = (m->numBuffers >= 2) ? m->numBuffers : 1;
+        uint32_t cur_idx = (m->info.yres > 0) ? (m->info.yoffset / m->info.yres) : 0;
+        uint32_t next_idx = (cur_idx + 1) % total_bufs;
+        uint32_t next_yoffset = next_idx * m->info.yres;
+        void *dst_vaddr = (void *)((uintptr_t)fb_vaddr + (size_t)next_idx * frame_bytes);
 
-		m->base.unlock(&m->base, buffer);
-		m->base.unlock(&m->base, m->framebuffer);
+        memcpy(dst_vaddr, buffer_vaddr, frame_bytes);
+
+        m->base.unlock(&m->base, buffer);
+        m->base.unlock(&m->base, m->framebuffer);
+
+        m->info.activate = FB_ACTIVATE_VBL;
+        m->info.reserved[3] = 0;
+        m->info.yoffset = next_yoffset;
+        if (ioctl(m->framebuffer->fd, FBIOPAN_DISPLAY, &m->info) == -1)
+        {
+            if (ioctl(m->framebuffer->fd, FBIOPUT_VSCREENINFO, &m->info) == -1)
+            {
+                AERR("FBIOPAN_DISPLAY/FBIOPUT_VSCREENINFO failed in ION fb_post for fd: %d",
+                     m->framebuffer->fd);
+            }
+        }
 	}
 
 #ifdef DEBUG_FB_POST

@@ -232,7 +232,9 @@ int waitAcquireFence(hwc_display_contents_1_t *list)
     return ret;
 }
 
-int HWCBufferSyncBuild(hwc_display_contents_1_t *list, int display)
+/* J3X3G_FAZ5_14B_EARLY_RELEASE + J3X3G_FAZ5_19_VSYNC_FENCE */
+int HWCBufferSyncBuild(hwc_display_contents_1_t *list, int display,
+                       bool releaseLayersImmediately, bool hwVsyncSignal)
 {
     HWC_TRACE_CALL;
 
@@ -247,18 +249,14 @@ int HWCBufferSyncBuild(hwc_display_contents_1_t *list, int display)
 
     if (releaseFenceFd >= 0)
     {
-        int ret = -1;
-
-        /*
-         *  Display do not need previous buffer any more.
-         *  Just release the previous buffer release fence.
-         * */
-        ret = sprd_fence_signal(device_type);
-
-        if (ret < 0)
+        if (!hwVsyncSignal || display == DISPLAY_VIRTUAL)
         {
-            ALOGE("sprd_fence_signal name");
-            return -1;
+            int ret = sprd_fence_signal(device_type);
+            if (ret < 0)
+            {
+                ALOGE("sprd_fence_signal name");
+                return -1;
+            }
         }
 
         close(releaseFenceFd);
@@ -275,8 +273,12 @@ int HWCBufferSyncBuild(hwc_display_contents_1_t *list, int display)
 
     /*
      *  Fill fence info for SurfaceFlinger
+     *  J3X3G_FAZ5_14B_EARLY_RELEASE:
+     *  Keep sprd_fence_signal() at start of commit() (0 ms retireFence delay),
+     *  and leave layer releaseFenceFd = -1 when GSP/fb_post synchronously copies
+     *  input layers before commit() returns to HWC2On1Adapter.
      * */
-    if (list && fenceData.release_fence_fd >= 0)
+    if (!releaseLayersImmediately && list && fenceData.release_fence_fd >= 0)
     {
         for(unsigned int i = 0; i < list->numHwLayers; i++)
         {

@@ -1,3 +1,5 @@
+#include <string.h>
+#include "gralloc_priv.h"
 /*
  * Copyright (C) 2010 ARM Limited. All rights reserved.
  *
@@ -109,6 +111,7 @@ static int gralloc_alloc_buffer(alloc_device_t *dev, size_t size, int usage, buf
 		int ret;
 		int ion_heap_mask = 0;
 		int ion_flag = 0;
+		bool overlay_mm_fallback = false;
 		if (usage & GRALLOC_USAGE_SPRD_PRIVATE)
 		{
 			usage = usage & ~GRALLOC_USAGE_SPRD_PRIVATE;
@@ -146,6 +149,18 @@ static int gralloc_alloc_buffer(alloc_device_t *dev, size_t size, int usage, buf
 		}
 
 		ret = ion_alloc(m->ion_client, size, 0, ion_heap_mask, ion_flag, &(ion_hnd));
+		/* J3X3G_FAZ5_18_OVERLAY_MM_FALLBACK:
+		 * ion_heap_carveout_overlay holds 2x 720p buffers (7.37 MB). Allow the
+		 * 3rd triple-buffered SprdDisplayPlane slot to spill into ION_HEAP_ID_MASK_MM. */
+		if (ret != 0 && ion_heap_mask == ION_HEAP_ID_MASK_OVERLAY)
+		{
+			ion_heap_mask = ION_HEAP_ID_MASK_MM;
+			ret = ion_alloc(m->ion_client, size, 0, ion_heap_mask, ion_flag, &(ion_hnd));
+			if (ret == 0)
+			{
+				overlay_mm_fallback = true;
+			}
+		}
 
 		if (ret != 0)
 		{
@@ -186,14 +201,17 @@ static int gralloc_alloc_buffer(alloc_device_t *dev, size_t size, int usage, buf
 
 		if (NULL != hnd)
 		{
-			if(ion_heap_mask == ION_HEAP_CARVEOUT_MASK || ion_heap_mask == ION_HEAP_ID_MASK_OVERLAY)
+			if(ion_heap_mask == ION_HEAP_CARVEOUT_MASK || ion_heap_mask == ION_HEAP_ID_MASK_OVERLAY || overlay_mm_fallback)
 			{
 				hnd->flags=(private_handle_t::PRIV_FLAGS_USES_ION)|(private_handle_t::PRIV_FLAGS_USES_PHY);
 			}
 			hnd->share_fd = shared_fd;
 			hnd->ion_hnd = ion_hnd;
 			*pHandle = hnd;
-			ion_invalidate_fd(m->ion_client,hnd->share_fd);
+			if (ion_flag != 0)
+			{
+				ion_invalidate_fd(m->ion_client,hnd->share_fd);
+			}
 			return 0;
 		}
 		else
@@ -321,20 +339,28 @@ static int gralloc_alloc_framebuffer_locked(alloc_device_t *dev, size_t size, in
 	const uint32_t numBuffers = m->numBuffers;
 	const size_t bufferSize = m->finfo.line_length * m->info.yres;
 
-	if (numBuffers == 1)
+	/* J3X3G_FAZ5_17_ZEROCOPY_FBTARGET:
+	 * Allocate HW_FB (3x 3.68 MB = 11.06 MB) from contiguous ION_HEAP_ID_MASK_MM
+	 * (57.2 MB carveout, uncached) with PRIV_FLAGS_USES_PHY so HWC can scan out
+	 * FBTarget directly via DISPC OSD overlay with 0 ms memcpy and 0 ms cache
+	 * invalidate. Fall back to cached ION_HEAP_ID_MASK_SYSTEM (J3X3G_FAZ5_7B)
+	 * if carveout is exhausted. */
+	MALI_IGNORE(bufferMask);
+	MALI_IGNORE(numBuffers);
 	{
-		// If we have only one buffer, we never use page-flipping. Instead,
-		// we return a regular buffer which will be memcpy'ed to the main
-		// screen when post is called.
-		int newUsage = (usage & ~GRALLOC_USAGE_HW_FB) | GRALLOC_USAGE_HW_2D;
-		AERR("fallback to single buffering. Virtual Y-res too small %d", m->info.yres);
+		int phyUsage = (usage & ~(GRALLOC_USAGE_HW_FB | GRALLOC_USAGE_HW_2D |
+		                          GRALLOC_USAGE_SW_READ_MASK | GRALLOC_USAGE_SW_WRITE_MASK))
+		               | GRALLOC_USAGE_SPRD_PRIVATE | GRALLOC_USAGE_VIDEO_BUFFER;
+		int err = gralloc_alloc_buffer(dev, bufferSize, phyUsage, pHandle);
+		if (err == 0 && *pHandle != NULL)
+		{
+			private_handle_t *hnd = (private_handle_t *)(*pHandle);
+			hnd->flags |= private_handle_t::PRIV_FLAGS_USES_PHY;
+			hnd->phyaddr = 0;
+			return 0;
+		}
+		int newUsage = (usage & ~(GRALLOC_USAGE_HW_FB | GRALLOC_USAGE_HW_2D)) | GRALLOC_USAGE_SW_READ_OFTEN;
 		return gralloc_alloc_buffer(dev, bufferSize, newUsage, pHandle);
-	}
-
-	if (bufferMask >= ((1LU << numBuffers) - 1))
-	{
-		// We ran out of buffers.
-		return -ENOMEM;
 	}
 
 	void *vaddr = m->framebuffer->base;

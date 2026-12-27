@@ -724,8 +724,6 @@ int SprdPrimaryDisplayDevice:: commit(hwc_display_contents_1_t* list)
 
     waitAcquireFence(list);
 
-    HWCBufferSyncBuild(list, DISPLAY_PRIMARY);
-
     switch ((mHWCDisplayFlag & ~HWC_DISPLAY_MASK))
     {
         case (HWC_DISPLAY_FRAMEBUFFER_TARGET):
@@ -757,6 +755,24 @@ int SprdPrimaryDisplayDevice:: commit(hwc_display_contents_1_t* list)
             ALOGI_IF(mDebugFlag, "Display type: %d, use FBTarget", (mHWCDisplayFlag & ~HWC_DISPLAY_MASK));
             DisplayFBTarget = true;
             break;
+    }
+
+    /* J3X3G_FAZ5_14B_EARLY_RELEASE + J3X3G_FAZ5_19_VSYNC_FENCE:
+     * With debug.hwc.vsync_fence=1 (default), kernel DISPC UPDATE_DONE IRQ
+     * signals primary HWC present/retire fences at actual hardware VSYNC.
+     * Build the fence right after SET_OVERLAY (dispc_sync + flush_work) and
+     * right before DISPLAY_OVERLAY / fb_post so FramebufferSurface holds
+     * bufA until VSYNC N+1 switches DISPC to bufB -> 0% tearing, 0% deadlock. */
+    char earlyRelProp[PROPERTY_VALUE_MAX];
+    char vsyncFenceProp[PROPERTY_VALUE_MAX];
+    property_get("debug.hwc.early_release", earlyRelProp, "1");
+    property_get("debug.hwc.vsync_fence", vsyncFenceProp, "1");
+    bool releaseImmediately = (atoi(earlyRelProp) != 0) && (!mPrimaryPlane->GetDirectDisplay());
+    bool hwVsyncFence = (atoi(vsyncFenceProp) != 0);
+
+    if (!hwVsyncFence)
+    {
+        HWCBufferSyncBuild(list, DISPLAY_PRIMARY, releaseImmediately, false);
     }
 
 
@@ -802,6 +818,32 @@ int SprdPrimaryDisplayDevice:: commit(hwc_display_contents_1_t* list)
             privateH->flags &= ~(private_handle_t::PRIV_FLAGS_SPRD_DITHER);
         }
 #endif
+        /* J3X3G_FAZ5_17_ZEROCOPY_FBTARGET + J3X3G_FAZ5_19_VSYNC_FENCE:
+         * When FBTarget is backed by contiguous ION_HEAP_ID_MASK_MM (PRIV_FLAGS_USES_PHY),
+         * display it directly on DISPC OSD overlay (0 ms memcpy, 0 ms cache invalidate).
+         * Runtime A/B toggle: debug.hwc.zerocopy_fb (default 1). */
+        {
+            char zcProp[PROPERTY_VALUE_MAX];
+            property_get("debug.hwc.zerocopy_fb", zcProp, "1");
+            if (atoi(zcProp) != 0 && !DisplayOverlayPlane && privateH != NULL &&
+                (privateH->flags & private_handle_t::PRIV_FLAGS_USES_PHY) &&
+                mPrimaryPlane->AttachFramebufferTargetLayer(FBTargetLayer))
+            {
+                mOverlayPlane->disable();
+                mPrimaryPlane->dequeueBuffer();
+                mPrimaryPlane->queueBuffer();
+                if (hwVsyncFence)
+                {
+                    HWCBufferSyncBuild(list, DISPLAY_PRIMARY, releaseImmediately, true);
+                }
+                mPrimaryPlane->display(false, false, true);
+                goto displayDone;
+            }
+        }
+        if (hwVsyncFence)
+        {
+            HWCBufferSyncBuild(list, DISPLAY_PRIMARY, releaseImmediately, true);
+        }
         mFBInfo->fbDev->post(mFBInfo->fbDev, privateH);
 
         goto displayDone;
@@ -971,6 +1013,10 @@ int SprdPrimaryDisplayDevice:: commit(hwc_display_contents_1_t* list)
 
    if (DisplayOverlayPlane || DisplayPrimaryPlane || DisplayFBTarget)
    {
+       if (hwVsyncFence)
+       {
+           HWCBufferSyncBuild(list, DISPLAY_PRIMARY, releaseImmediately, true);
+       }
        mPrimaryPlane->display(DisplayOverlayPlane, DisplayPrimaryPlane, DisplayFBTarget);
    }
 

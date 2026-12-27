@@ -60,7 +60,8 @@
 
 using namespace android;
 
-#define PLANE_BUFFER_NUMBER 2
+/* J3X3G_FAZ5_18_PLANE_TRIPLE_BUF: 3 slots (2 overlay + 1 mm fallback) for tear-free ASYNC DPI */
+#define PLANE_BUFFER_NUMBER 3
 
 /*
  *  Manage DisplayPlane buffer, including
@@ -230,6 +231,7 @@ private:
     BufferSlot mSlots[PLANE_BUFFER_NUMBER];
     int mDisplayBufferIndex;
     int mFlushingBufferIndex;
+    int mPrevFlushingBufferIndex; /* J3X3G_FAZ5_18_PLANE_TRIPLE_BUF */
     int mPlaneRunThreshold;
     int mPlaneIdleCount;
     typedef Vector<int> FIFO;

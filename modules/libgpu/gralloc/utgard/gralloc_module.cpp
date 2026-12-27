@@ -1,3 +1,5 @@
+#include <string.h>
+#include "gralloc_priv.h"
 /*
  * Copyright (C) 2010 ARM Limited. All rights reserved.
  *
@@ -298,11 +300,20 @@ static int gralloc_lock(gralloc_module_t const *module, buffer_handle_t handle, 
 
 	if (usage & (GRALLOC_USAGE_SW_READ_MASK | GRALLOC_USAGE_SW_WRITE_MASK))
 	{
-		*vaddr = (void *)hnd->base;
+		if (vaddr)
+		{
+			*vaddr = (void *)hnd->base;
+		}
 #if GRALLOC_ARM_DMA_BUF_MODULE
+		/* J3X3G_FAZ5_16_LOCK_ION_READ_ONLY: only invalidate ION buffers on SW_READ
+		 * (avoids -EINVAL ioctl on PRIV_FLAGS_FRAMEBUFFER fb0 fd and redundant SW_WRITE invalidation). */
 		private_module_t *m = (private_module_t*)module;
-
-		ion_invalidate_fd(m->ion_client, hnd->share_fd);
+		if ((hnd->flags & private_handle_t::PRIV_FLAGS_USES_ION) &&
+		    (usage & GRALLOC_USAGE_SW_READ_MASK) &&
+		    hnd->share_fd >= 0 && m->ion_client > 0)
+		{
+			ion_invalidate_fd(m->ion_client, hnd->share_fd);
+		}
 #endif
 	}
 
@@ -407,8 +418,10 @@ static int gralloc_unlock(gralloc_module_t const* module, buffer_handle_t handle
 	{
 #if GRALLOC_ARM_DMA_BUF_MODULE
 		private_module_t *m = (private_module_t*)module;
-
-		ion_sync_fd(m->ion_client, hnd->share_fd);
+		if (hnd->share_fd >= 0 && m->ion_client > 0)
+		{
+			ion_sync_fd(m->ion_client, hnd->share_fd);
+		}
 #endif
 	}
 

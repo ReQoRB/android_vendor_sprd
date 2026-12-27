@@ -78,8 +78,9 @@ public:
 
     /*
      *  Attach HWC_FRAMEBUFFER_TARGET layer to SprdPrimaryPlane.
+     *  J3X3G_FAZ5_17_ZEROCOPY_FBTARGET: returns true if contiguous phy_addr is valid.
      * */
-    void AttachFramebufferTargetLayer(hwc_layer_1_t *FBTargetLayer);
+    bool AttachFramebufferTargetLayer(hwc_layer_1_t *FBTargetLayer);
 
     /*
      *  Finally display Overlay plane and Primary plane buffer.

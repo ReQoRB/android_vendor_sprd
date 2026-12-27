@@ -34,6 +34,7 @@
 #define _OVERLAY_NATIVEWINDOW_H_
 
 //#include <ui/FramebufferNativeWindow.h>
+#include <system/window.h>
 #include <ui/ANativeObjectBase.h>
 #include <ui/Fence.h>
 #include "gralloc_priv.h"

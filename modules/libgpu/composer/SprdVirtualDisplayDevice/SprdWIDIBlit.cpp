@@ -774,9 +774,7 @@ sp<GraphicBuffer> SprdWIDIBlit:: wrapGraphicsBuffer(private_handle_t *handle)
         return NULL;
     }
 
-    GFXBuffer = new GraphicBuffer(handle->width, handle->height, handle->format,
-                               GraphicBuffer::USAGE_HW_TEXTURE, handle->stride,
-                               (native_handle_t *)handle, false);
+    GFXBuffer = new GraphicBuffer(static_cast<const native_handle_t*>((native_handle_t *)handle), GraphicBuffer::WRAP_HANDLE, static_cast<uint32_t>(handle->width), static_cast<uint32_t>(handle->height), static_cast<PixelFormat>(handle->format), 1U, static_cast<uint64_t>(GraphicBuffer::USAGE_HW_TEXTURE), static_cast<uint32_t>(handle->stride));
     if (GFXBuffer->initCheck() != NO_ERROR)
     {
         ALOGE("SprdWIDIBlit:: wrapGraphicsBuffer alloc GraphicBuffer failed");

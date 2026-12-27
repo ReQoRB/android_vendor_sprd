@@ -23,6 +23,7 @@ ifeq ($(strip $(USE_SPRD_HWCOMPOSER)),true)
 include $(CLEAR_VARS)
 
 LOCAL_MODULE_RELATIVE_PATH := hw
+LOCAL_VENDOR_MODULE := true
 LOCAL_SHARED_LIBRARIES := liblog libEGL libmemoryheapion libutils libcutils libGLESv1_CM libGLESv2 libhardware libui libsync
 LOCAL_SRC_FILES := SprdHWComposer.cpp \
 		   SprdPrimaryDisplayDevice/SprdFrameBufferHAL.cpp \
@@ -194,6 +195,18 @@ ifeq ($(strip $(TARGET_DEBUG_CAMERA_SHAKE_TEST)), true)
 endif
 
 LOCAL_MODULE_TAGS := optional
+
+# [A10-fix-hwc]
+LOCAL_C_INCLUDES += \
+    system/core/libion/include \
+    system/core/libion/kernel-headers \
+    system/core/libsync/include \
+    frameworks/native/libs/arect/include \
+    frameworks/native/libs/nativebase/include \
+    kernel/samsung/j3x3g/include/video
+LOCAL_HEADER_LIBRARIES += libnativewindow_headers libnativebase_headers
+LOCAL_CFLAGS += -Wno-error
+LOCAL_SHARED_LIBRARIES += libion
 include $(BUILD_SHARED_LIBRARY)
 
 endif

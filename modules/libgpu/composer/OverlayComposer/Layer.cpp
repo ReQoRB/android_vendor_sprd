@@ -164,10 +164,7 @@ bool Layer::wrapGraphicBuffer()
 
     getSizeStride(mPrivH->width, mPrivH->height, mPrivH->format, size, stride);
 
-    mGFXBuffer = new GraphicBuffer(mPrivH->width, mPrivH->height,
-                                   mPrivH->format, GraphicBuffer::USAGE_HW_TEXTURE,
-                                   stride,
-                                   (native_handle_t*)mPrivH, false);
+    mGFXBuffer = new GraphicBuffer(static_cast<const native_handle_t*>((native_handle_t*)mPrivH), GraphicBuffer::WRAP_HANDLE, static_cast<uint32_t>(mPrivH->width), static_cast<uint32_t>(mPrivH->height), static_cast<PixelFormat>(mPrivH->format), 1U, static_cast<uint64_t>(GraphicBuffer::USAGE_HW_TEXTURE), static_cast<uint32_t>(stride));
     if (mGFXBuffer->initCheck() != NO_ERROR)
     {
         ALOGE("buf_src create fail");

@@ -19,6 +19,61 @@
 #ifndef GRALLOC_PRIV_H_
 #define GRALLOC_PRIV_H_
 
+/* Android 10 (Q) SPRD Gralloc Compatibility Layer */
+#include <string.h>
+#include <errno.h>
+#include <sys/ioctl.h>
+#include <hardware/gralloc.h>
+#include <system/graphics.h>
+#if defined(__has_include)
+#if __has_include(<ion/ion.h>)
+#include <ion/ion.h>
+#else
+#ifdef __cplusplus
+extern "C" {
+#endif
+int ion_sync_fd(int fd, int handle_fd);
+#ifdef __cplusplus
+}
+#endif
+#endif
+#else
+#include <ion/ion.h>
+#endif
+
+#ifndef GRALLOC_USAGE_SPRD_PRIVATE
+#define GRALLOC_USAGE_SPRD_PRIVATE 0x01000000
+#endif
+#ifndef GRALLOC_USAGE_OVERLAY_BUFFER
+#define GRALLOC_USAGE_OVERLAY_BUFFER 0x03000000
+#endif
+#ifndef GRALLOC_USAGE_VIDEO_BUFFER
+#define GRALLOC_USAGE_VIDEO_BUFFER 0x05000000
+#endif
+#ifndef GRALLOC_USAGE_CAMERA_BUFFER
+#define GRALLOC_USAGE_CAMERA_BUFFER 0x05000000
+#endif
+#ifndef GRALLOC_USAGE_HW_TILE_ALIGN
+#define GRALLOC_USAGE_HW_TILE_ALIGN 0x08000000
+#endif
+#ifndef HAL_PIXEL_FORMAT_YCbCr_420_SP
+/* J3X3G_FAZ5_7_NV12_0X19_FIX: match Mali r5p0 & SPRD HWC 0x19 NV12 */
+#define HAL_PIXEL_FORMAT_YCbCr_420_SP 0x19
+#endif
+#ifndef HAL_PIXEL_FORMAT_YCbCr_420_P
+#define HAL_PIXEL_FORMAT_YCbCr_420_P 0x13
+#endif
+#ifndef HAL_PIXEL_FORMAT_YCbCr_422_I
+#define HAL_PIXEL_FORMAT_YCbCr_422_I 0x14
+#endif
+
+#ifndef ION_INVALIDATE_FD_COMPAT
+#define ION_INVALIDATE_FD_COMPAT
+static inline int ion_invalidate_fd(int fd, int handle_fd) {
+    return ion_sync_fd(fd, handle_fd);
+}
+#endif
+
 #include <stdint.h>
 #include <pthread.h>
 #include <errno.h>
@@ -270,9 +325,10 @@ struct private_handle_t
 		ump_id((int)UMP_INVALID_SECURE_ID),
 		ump_mem_handle((int)UMP_INVALID_MEMORY_HANDLE),
 #endif
+		ion_hnd(ION_INVALID_HANDLE),
 		fd(0),
 		offset(0),
-		ion_hnd(ION_INVALID_HANDLE)
+		phyaddr(0)
 
 	{
 		version = sizeof(native_handle);
@@ -303,12 +359,12 @@ struct private_handle_t
 		ump_id((int)UMP_INVALID_SECURE_ID),
 		ump_mem_handle((int)UMP_INVALID_MEMORY_HANDLE),
 #endif
-		fd(fb_file),
-		offset(fb_offset)
 #if GRALLOC_ARM_DMA_BUF_MODULE
-		,
-		ion_hnd(ION_INVALID_HANDLE)
+		ion_hnd(ION_INVALID_HANDLE),
 #endif
+		fd(fb_file),
+		offset(fb_offset),
+		phyaddr(0)
 
 	{
 		version = sizeof(native_handle);
