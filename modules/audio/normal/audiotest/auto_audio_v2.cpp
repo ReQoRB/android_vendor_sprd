@@ -250,12 +250,12 @@ status_t setDeviceStateIsConnection( audio_devices_t device )
     for( uint i = 0; i < sizeof(arrOut) / sizeof(arrOut[0]); ++i ) {
         if( arrOut[i] != device ) {
             AudioSystem::setDeviceConnectionState( arrOut[i],
-            AUDIO_POLICY_DEVICE_STATE_UNAVAILABLE, "", "" );
+            AUDIO_POLICY_DEVICE_STATE_UNAVAILABLE, "", "" , AUDIO_FORMAT_DEFAULT);
         }
     }
 
     return AudioSystem::setDeviceConnectionState( device,
-    AUDIO_POLICY_DEVICE_STATE_AVAILABLE, "", "");
+    AUDIO_POLICY_DEVICE_STATE_AVAILABLE, "", "", AUDIO_FORMAT_DEFAULT);
 }
 
 int audRcrderRecord( uchar * data, int size )
@@ -300,13 +300,13 @@ int audRcrderOpen( int indev, int sampleRate )
         input = AUDIO_SOURCE_CAMCORDER;
         status = AudioSystem::setDeviceConnectionState(
             AUDIO_DEVICE_IN_BACK_MIC,
-            AUDIO_POLICY_DEVICE_STATE_AVAILABLE, "", "");
+            AUDIO_POLICY_DEVICE_STATE_AVAILABLE, "", "", AUDIO_FORMAT_DEFAULT);
             ALOGE("wangzuo:indev == AUD_INDEV_BACK_MIC");
     } else if (indev == AUD_INDEV_HEADSET_MIC){
         input = AUDIO_SOURCE_MIC;
         status = AudioSystem::setDeviceConnectionState(
             AUDIO_DEVICE_IN_WIRED_HEADSET,
-            AUDIO_POLICY_DEVICE_STATE_AVAILABLE, "", "");
+            AUDIO_POLICY_DEVICE_STATE_AVAILABLE, "", "", AUDIO_FORMAT_DEFAULT);
         ALOGE("wangzuo:indev == AUD_INDEV_HEADSET_MIC");
     } else if (indev == AUD_INDEV_BUILTIN_MIC ){
         input = AUDIO_SOURCE_MIC;
@@ -557,9 +557,9 @@ int sprd_audiorecord_test_stop(void){
 
 int sprd_fm_test_open(void){
     AudioSystem::setDeviceConnectionState(AUDIO_DEVICE_OUT_FM_SPEAKER,
-        AUDIO_POLICY_DEVICE_STATE_UNAVAILABLE, "", "");
+        AUDIO_POLICY_DEVICE_STATE_UNAVAILABLE, "", "", AUDIO_FORMAT_DEFAULT);
     AudioSystem::setDeviceConnectionState(AUDIO_DEVICE_OUT_FM_HEADSET,
-        AUDIO_POLICY_DEVICE_STATE_UNAVAILABLE, "", "");
+        AUDIO_POLICY_DEVICE_STATE_UNAVAILABLE, "", "", AUDIO_FORMAT_DEFAULT);
     return 0;
 }
 
@@ -572,7 +572,7 @@ int sprd_fm_test_play(void){
     AudioSystem::setForceUse(AUDIO_POLICY_FORCE_FOR_FM,AUDIO_POLICY_FORCE_NONE);
 
     status = AudioSystem::setDeviceConnectionState(AUDIO_DEVICE_OUT_FM_HEADSET,
-         AUDIO_POLICY_DEVICE_STATE_AVAILABLE, "", "");
+         AUDIO_POLICY_DEVICE_STATE_AVAILABLE, "", "", AUDIO_FORMAT_DEFAULT);
     // AudioSystem::setForceUse(AUDIO_POLICY_FORCE_FOR_MEDIA,AUDIO_POLICY_FORCE_NONE);
 
     //AudioSystem::setParameters(audio_io_handle_t(0),fm_volume);
@@ -587,7 +587,7 @@ int sprd_fm_test_play(void){
 
 int sprd_fm_test_stop(void){
     AudioSystem::setDeviceConnectionState(AUDIO_DEVICE_OUT_FM_HEADSET,
-        AUDIO_POLICY_DEVICE_STATE_UNAVAILABLE, "", "");
+        AUDIO_POLICY_DEVICE_STATE_UNAVAILABLE, "", "", AUDIO_FORMAT_DEFAULT);
         AudioSystem::setForceUse(AUDIO_POLICY_FORCE_FOR_MEDIA,
         AUDIO_POLICY_FORCE_NONE);
     return 0;

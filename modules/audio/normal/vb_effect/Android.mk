@@ -49,6 +49,7 @@ LOCAL_MODULE_TAGS := optional
 
 LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
+LOCAL_VENDOR_MODULE := true
 include $(BUILD_SHARED_LIBRARY)
 
 

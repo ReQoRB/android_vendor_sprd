@@ -3,14 +3,19 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 #include <pthread.h>
+#include <poll.h>
+#include <arpa/inet.h>
 #include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <utils/Log.h>
 #include <utils/String8.h>
 
 #ifdef SPRD_USE_SECRIL_AT
-#include <dlfcn.h>
 #include <system/audio.h>
 #else
 #include <libaudio-ril.h>
@@ -20,54 +25,115 @@
 
 #ifdef SPRD_USE_SECRIL_AT
 /*
- * REQO v45: Native SC8830 3G WCDMA AT bridge via stock libsecril-client.so (@Multiclient).
- * Matches stock SM-J320H libatchannel.so sendAt() OEM hook raw payload:
- *   buf[0] = 0x30 ('0'), buf[1] = 0x00, buf[2..len+1] = atCmd, buf[len+2] = 0x00
+ * J3X3G_FAZ5_42: Direct native SC8830 3G WCDMA AT bridge over RILD @Multiclient abstract socket.
+ * Replaces dlopen("libsecril-client.so") which is unavailable in Android 10 vendor namespace
+ * (libsecril-client.so depended on system-only libbinder.so and was not installed in /vendor/lib).
+ *
+ * Wire format matches stock libsecril-client.cpp SendOemRequestHookRaw() & libreference-ril_sp.so:
+ *   4-byte big-endian length prefix: htonl(12 + padded_len)
+ *   Parcel body (ARM32 little-endian, 4-byte aligned):
+ *     int32_t req_id = 59 (RIL_REQUEST_OEM_HOOK_RAW)
+ *     int32_t token  = monotonic non-zero token
+ *     int32_t len    = raw payload length (atLen + 3)
+ *     uint8_t payload[padded_len]: buf[0]=0x30 ('0'), buf[1]=0x00, buf[2..atLen+1]=atCmd, buf[atLen+2]=0x00
  */
-typedef void* (*fn_OpenClient_RILD)(void);
-typedef int   (*fn_CloseClient_RILD)(void*);
-typedef int   (*fn_isConnected_RILD)(void*);
-typedef int   (*fn_Connect_RILD)(void*);
-typedef int   (*fn_Connect_RILD_Second)(void*);
-typedef int   (*fn_InvokeOemRequestHookRaw)(void*, char*, size_t);
+#define RIL_REQUEST_OEM_HOOK_RAW_ID 59
 
-struct SecRilAtBridge {
-    void* dl;
-    void* client;
-    fn_OpenClient_RILD pOpen;
-    fn_CloseClient_RILD pClose;
-    fn_isConnected_RILD pIsConnected;
-    fn_Connect_RILD pConnect;
-    fn_Connect_RILD_Second pConnectSecond;
-    fn_InvokeOemRequestHookRaw pInvokeRaw;
+struct MulticlientAtBridge {
+    int fd;
+    int32_t token;
 };
 
 static pthread_mutex_t g_at_lock = PTHREAD_MUTEX_INITIALIZER;
-static SecRilAtBridge g_bridge = {0};
+static MulticlientAtBridge g_bridge = { -1, 1 };
 
-static int ensure_connected_locked(SecRilAtBridge* b) {
-    if (!b || !b->pOpen || !b->pIsConnected || !b->pConnect || !b->pInvokeRaw)
+static int connect_abstract_socket(const char* name) {
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) {
         return -1;
-
-    if (!b->client) {
-        b->client = b->pOpen();
-        if (!b->client) {
-            ALOGE("SPRD 3G AT: OpenClient_RILD() failed");
-            return -1;
-        }
     }
 
-    if (!b->pIsConnected(b->client)) {
-        int rc = b->pConnect(b->client);
-        if (rc != 0 && b->pConnectSecond) {
-            ALOGW("SPRD 3G AT: Connect_RILD() failed (%d), trying Connect_RILD_Second()", rc);
-            rc = b->pConnectSecond(b->client);
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    size_t name_len = strlen(name);
+    if (name_len + 1 >= sizeof(addr.sun_path)) {
+        close(fd);
+        return -1;
+    }
+    addr.sun_path[0] = '\0';
+    memcpy(addr.sun_path + 1, name, name_len);
+    socklen_t addr_len = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + name_len);
+
+    if (connect(fd, (struct sockaddr*)&addr, addr_len) < 0) {
+        int saved_errno = errno;
+        close(fd);
+        errno = saved_errno;
+        return -1;
+    }
+    return fd;
+}
+
+static void drain_socket_nonblock(int fd, int timeout_ms) {
+    if (fd < 0) return;
+    struct pollfd pfd;
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    char tmp[512];
+    int rounds = 0;
+    while (rounds < 4 && poll(&pfd, 1, timeout_ms) > 0) {
+        if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) {
+            break;
         }
-        if (rc != 0) {
-            ALOGE("SPRD 3G AT: Connect_RILD() failed (%d)", rc);
+        if (pfd.revents & POLLIN) {
+            ssize_t r = recv(fd, tmp, sizeof(tmp), MSG_DONTWAIT);
+            if (r <= 0) break;
+            timeout_ms = 0;
+            rounds++;
+        } else {
+            break;
+        }
+    }
+}
+
+static int ensure_connected_locked(MulticlientAtBridge* b) {
+    if (!b) return -1;
+    if (b->fd >= 0) {
+        drain_socket_nonblock(b->fd, 0);
+        struct pollfd pfd;
+        pfd.fd = b->fd;
+        pfd.events = POLLERR | POLLHUP;
+        if (poll(&pfd, 1, 0) > 0 && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+            close(b->fd);
+            b->fd = -1;
+        }
+    }
+    if (b->fd < 0) {
+        b->fd = connect_abstract_socket("Multiclient");
+        if (b->fd < 0) {
+            ALOGW("SPRD 3G AT: connect(@Multiclient) failed (%s), trying @Multiclient2", strerror(errno));
+            b->fd = connect_abstract_socket("Multiclient2");
+        }
+        if (b->fd < 0) {
+            ALOGE("SPRD 3G AT: connect(@Multiclient/@Multiclient2) failed (%s)", strerror(errno));
             return -1;
         }
-        ALOGI("SPRD 3G AT: Connected to RILD Multiclient socket");
+        ALOGI("SPRD 3G AT: Connected natively to RILD @Multiclient socket (fd=%d)", b->fd);
+    }
+    return 0;
+}
+
+static int send_all(int fd, const void* buf, size_t len) {
+    const uint8_t* p = (const uint8_t*)buf;
+    size_t sent = 0;
+    while (sent < len) {
+        ssize_t n = send(fd, p + sent, len - sent, MSG_NOSIGNAL);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (n == 0) return -1;
+        sent += (size_t)n;
     }
     return 0;
 }
@@ -76,28 +142,55 @@ static int send_at_cmd(HAudioRil h, const char* atCmd) {
     if (!h || !atCmd || atCmd[0] == '\0')
         return -1;
 
-    size_t len = strlen(atCmd);
-    if (len > 1000)
+    size_t at_len = strlen(atCmd);
+    if (at_len > 900)
         return -1;
 
-    char buf[1024];
-    memset(buf, 0, sizeof(buf));
-    buf[0] = 0x30;
-    buf[1] = 0x00;
-    memcpy(buf + 2, atCmd, len);
-    buf[len + 2] = 0x00;
+    size_t raw_len = at_len + 3;
+    size_t padded_len = (raw_len + 3) & ~((size_t)3);
+    size_t parcel_len = 12 + padded_len;
+
+    uint8_t frame[4 + 12 + 960];
+    if (4 + parcel_len > sizeof(frame))
+        return -1;
 
     pthread_mutex_lock(&g_at_lock);
-    SecRilAtBridge* b = (SecRilAtBridge*)h;
-    int rc = ensure_connected_locked(b);
-    if (rc == 0) {
-        rc = b->pInvokeRaw(b->client, buf, len + 3);
-        ALOGI("SPRD 3G AT -> '%s' (len=%zu) ret=%d", atCmd, len + 3, rc);
-        if (rc != 0 && b->pClose && b->client) {
-            b->pClose(b->client);
-            b->client = NULL;
+    MulticlientAtBridge* b = (MulticlientAtBridge*)h;
+
+    int rc = -1;
+    for (int attempt = 0; attempt < 2; attempt++) {
+        if (ensure_connected_locked(b) != 0) {
+            break;
         }
+
+        int32_t tok = b->token++;
+        if (b->token <= 0 || b->token > 1000000) b->token = 1;
+
+        memset(frame, 0, 4 + parcel_len);
+        uint32_t hdr = htonl((uint32_t)parcel_len);
+        int32_t req_id = RIL_REQUEST_OEM_HOOK_RAW_ID;
+        int32_t rlen = (int32_t)raw_len;
+        memcpy(frame + 0, &hdr, 4);
+        memcpy(frame + 4, &req_id, 4);
+        memcpy(frame + 8, &tok, 4);
+        memcpy(frame + 12, &rlen, 4);
+        frame[16] = 0x30;
+        frame[17] = 0x00;
+        memcpy(frame + 18, atCmd, at_len);
+        frame[18 + at_len] = 0x00;
+
+        if (send_all(b->fd, frame, 4 + parcel_len) == 0) {
+            drain_socket_nonblock(b->fd, 30);
+            ALOGI("SPRD 3G AT -> '%s' (len=%zu, tok=%d) OK", atCmd, raw_len, tok);
+            rc = 0;
+            break;
+        }
+
+        ALOGW("SPRD 3G AT -> '%s' send failed (%s), reconnecting", atCmd, strerror(errno));
+        close(b->fd);
+        b->fd = -1;
     }
+
     pthread_mutex_unlock(&g_at_lock);
     return rc;
 }
@@ -105,30 +198,12 @@ static int send_at_cmd(HAudioRil h, const char* atCmd) {
 extern "C"
 HAudioRil CreateAudioRil(void) {
     pthread_mutex_lock(&g_at_lock);
-    memset(&g_bridge, 0, sizeof(g_bridge));
-    g_bridge.dl = dlopen("libsecril-client.so", RTLD_NOW);
-    if (!g_bridge.dl) {
-        ALOGE("SPRD 3G AT: dlopen(libsecril-client.so) failed: %s", dlerror());
-        pthread_mutex_unlock(&g_at_lock);
-        return NULL;
+    if (g_bridge.fd >= 0) {
+        close(g_bridge.fd);
+        g_bridge.fd = -1;
     }
-
-    g_bridge.pOpen          = (fn_OpenClient_RILD)dlsym(g_bridge.dl, "OpenClient_RILD");
-    g_bridge.pClose         = (fn_CloseClient_RILD)dlsym(g_bridge.dl, "CloseClient_RILD");
-    g_bridge.pIsConnected   = (fn_isConnected_RILD)dlsym(g_bridge.dl, "isConnected_RILD");
-    g_bridge.pConnect       = (fn_Connect_RILD)dlsym(g_bridge.dl, "Connect_RILD");
-    g_bridge.pConnectSecond = (fn_Connect_RILD_Second)dlsym(g_bridge.dl, "Connect_RILD_Second");
-    g_bridge.pInvokeRaw     = (fn_InvokeOemRequestHookRaw)dlsym(g_bridge.dl, "InvokeOemRequestHookRaw");
-
-    if (!g_bridge.pOpen || !g_bridge.pIsConnected || !g_bridge.pConnect || !g_bridge.pInvokeRaw) {
-        ALOGE("SPRD 3G AT: missing symbols in libsecril-client.so");
-        dlclose(g_bridge.dl);
-        memset(&g_bridge, 0, sizeof(g_bridge));
-        pthread_mutex_unlock(&g_at_lock);
-        return NULL;
-    }
-
-    ALOGI("SPRD 3G AT: libsecril-client.so bridge initialized (lazy @Multiclient connect)");
+    g_bridge.token = 1;
+    ALOGI("SPRD 3G AT: Native @Multiclient bridge initialized");
     pthread_mutex_unlock(&g_at_lock);
     return (HAudioRil)&g_bridge;
 }
@@ -139,14 +214,10 @@ int DestroyAudioRil(HAudioRil client) {
         return 0;
 
     pthread_mutex_lock(&g_at_lock);
-    SecRilAtBridge* b = (SecRilAtBridge*)client;
-    if (b->client && b->pClose) {
-        b->pClose(b->client);
-        b->client = NULL;
-    }
-    if (b->dl) {
-        dlclose(b->dl);
-        b->dl = NULL;
+    MulticlientAtBridge* b = (MulticlientAtBridge*)client;
+    if (b->fd >= 0) {
+        close(b->fd);
+        b->fd = -1;
     }
     pthread_mutex_unlock(&g_at_lock);
     return 0;

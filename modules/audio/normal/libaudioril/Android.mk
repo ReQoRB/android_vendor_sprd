@@ -36,5 +36,6 @@ LOCAL_MODULE_SUFFIX := .so
 LOCAL_MODULE_CLASS := SHARED_LIBRARIES
 LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
+LOCAL_VENDOR_MODULE := true
 include $(BUILD_PREBUILT)
 endif

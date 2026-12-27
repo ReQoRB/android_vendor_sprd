@@ -4,7 +4,7 @@ include $(CLEAR_VARS)
 
 LOCAL_PRELINK_MODULE := false
 
-LOCAL_LDLIBS        += -Idl
+# [A10-FIX] removed invalid LOCAL_LDLIBS += -Idl
 
 #LOCAL_CFLAGS += -DENG_API_LOG
 
@@ -22,6 +22,7 @@ LOCAL_MODULE:= libdumpdata
 LOCAL_MODULE_TAGS := optional
 LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
+LOCAL_VENDOR_MODULE := true
 include $(BUILD_SHARED_LIBRARY)
 
 

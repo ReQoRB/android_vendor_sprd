@@ -1,225 +1,127 @@
 #define LOG_TAG "sprdresample"
-#include"sprd_resample_48kto44k.h"
-#include<stdio.h>
+#include "sprd_resample_48kto44k.h"
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
 #include <utils/Log.h>
 
-#define SRC_SAMPLE_RATE     48000
-#define DEST_SAMPLE_RATE    44100
-#define NR_UNIT 1920
-#define UNIT NR_UNIT
+#define SRC_SAMPLE_RATE  48000
+#define DEST_SAMPLE_RATE 44100
+#define NR_UNIT          1920
+#define RATIO_NUM        160   /* 48000 / 300 */
+#define RATIO_DEN        147   /* 44100 / 300 */
 
-typedef struct tResample48kto44k{
-    TRANSAM44K_CONTEXT_T  *pTrans44K;
-    void *pTransInLeftBuffer;
-    void *pTransInRightBuffer;
-    void *pTransOutBuffer;
-    void *pTransReadBuffer;
-    void *pTransStoreBuffer;//storage the left data
-    int storage_bytes;
+typedef struct tResample48kto44k {
     callback read_data;
     void *data_handle;
     int channel;
-}T_TRANSFORM48K_TO_44K;
+    uint8_t *in_buf;
+    uint8_t *store_buf;
+    int store_cap;
+    int store_bytes;
+    int store_off;
+    int16_t prev_sample[2];
+    int has_prev;
+    int64_t phase_num; /* 147 * input_frame_pos */
+} T_TRANSFORM48K_TO_44K;
 
-transform_handle SprdSrc_To_44K_Init(callback get_proc_data,void *data_handle, int request_channel)
-{
-    int dwRc = 0;
-    T_TRANSFORM48K_TO_44K *pTransform=NULL;
-    pTransform = (T_TRANSFORM48K_TO_44K *) malloc(sizeof(T_TRANSFORM48K_TO_44K));
-    if(NULL == pTransform)
-        goto err;
-    memset(pTransform, 0, sizeof(T_TRANSFORM48K_TO_44K));
-
-    pTransform->pTrans44K = (void *)malloc(sizeof(TRANSAM44K_CONTEXT_T));
-    if(NULL == pTransform->pTrans44K)
-        goto err;
-    memset(pTransform->pTrans44K, 0, sizeof(TRANSAM44K_CONTEXT_T));
-
-    //in,left and right buffer
-    pTransform->pTransInLeftBuffer = (void *)malloc(UNIT);
-    if(NULL == pTransform->pTransInLeftBuffer)
-        goto err;
-    memset(pTransform->pTransInLeftBuffer, 0 , UNIT);
-
-    pTransform->pTransInRightBuffer = (void *)malloc(UNIT);
-    if(NULL == pTransform->pTransInRightBuffer)
-        goto err;
-    memset(pTransform->pTransInRightBuffer, 0 ,UNIT);
-
-    //out buffer
-    pTransform->pTransOutBuffer = (void *)malloc(UNIT*2);
-    if(NULL == pTransform->pTransOutBuffer)
-        goto err;
-    memset(pTransform->pTransOutBuffer, 0, UNIT*2);
-
-    pTransform->pTransReadBuffer = (void *)malloc(UNIT);
-    if(NULL == pTransform->pTransReadBuffer)
-        goto err;
-    memset(pTransform->pTransReadBuffer, 0 ,UNIT);
-
-    pTransform->pTransStoreBuffer = (short *)malloc(UNIT*2);//give enough
-    if(NULL == pTransform->pTransStoreBuffer)
-        goto err;
-    memset(pTransform->pTransStoreBuffer, 0, UNIT*2);
-
-    ALOGW("SprdSrc_To_441K_Init in");
-    dwRc = MP344K_InitParam(pTransform->pTrans44K, SRC_SAMPLE_RATE, UNIT);
-    if(dwRc < 0)
-    {
-        ALOGE("Sprd_NxpTfa: SRC_to_44K_Init fail!");
-        goto err;
+transform_handle SprdSrc_To_44K_Init(callback get_proc_data, void *data_handle, int request_channel) {
+    T_TRANSFORM48K_TO_44K *t = (T_TRANSFORM48K_TO_44K *)calloc(1, sizeof(*t));
+    if (!t) return NULL;
+    t->channel = (request_channel == 1) ? 1 : 2;
+    t->read_data = get_proc_data;
+    t->data_handle = data_handle;
+    t->in_buf = (uint8_t *)calloc(1, NR_UNIT);
+    t->store_cap = NR_UNIT * 2;
+    t->store_buf = (uint8_t *)calloc(1, t->store_cap);
+    if (!t->in_buf || !t->store_buf) {
+        free(t->in_buf);
+        free(t->store_buf);
+        free(t);
+        return NULL;
     }
-    pTransform->storage_bytes=0;
-
-    pTransform->read_data  = get_proc_data;
-    pTransform->data_handle = data_handle;
-    pTransform->channel = request_channel;
-    ALOGW("SprdSrc_To_44K_Init: dwRc: %d ",dwRc);
-    return (void *)pTransform;
-err:
-    if(pTransform)
-    {
-        if(pTransform->pTransOutBuffer)
-            free(pTransform->pTransOutBuffer);
-        if(pTransform->pTransInLeftBuffer)
-            free(pTransform->pTransInLeftBuffer);
-        if(pTransform->pTransInRightBuffer)
-            free(pTransform->pTransInRightBuffer);
-        if(pTransform->pTransReadBuffer)
-            free(pTransform->pTransReadBuffer);
-        if(pTransform->pTransStoreBuffer)
-            free(pTransform->pTransStoreBuffer);
-        if(pTransform->pTrans44K)
-            free(pTransform->pTrans44K);
-        free(pTransform);
-    }
-    return NULL;
+    return (transform_handle)t;
 }
 
-
-int SprdSrc_To_44K_DeInit(transform_handle handle)
-{
-    int dwRc = 0;
-    T_TRANSFORM48K_TO_44K *pTransform=NULL;
-    pTransform = (T_TRANSFORM48K_TO_44K *)handle;
-    if(pTransform)
-    {
-        if(pTransform->pTrans44K)
-        {
-            dwRc = MP344K_DeInitParam(pTransform->pTrans44K);
-            if(dwRc < 0)
-            {
-                ALOGE("Sprd_NxpTfa: SprdSrc_48K_DeInit fail!");
-            }
-            free(pTransform->pTrans44K);
-        }
-        if(pTransform->pTransOutBuffer)
-            free(pTransform->pTransOutBuffer);
-        if(pTransform->pTransInLeftBuffer)
-            free(pTransform->pTransInLeftBuffer);
-        if(pTransform->pTransInRightBuffer)
-            free(pTransform->pTransInRightBuffer);
-        if(pTransform->pTransReadBuffer)
-            free(pTransform->pTransReadBuffer);
-        if(pTransform->pTransStoreBuffer)
-            free(pTransform->pTransStoreBuffer);
-        free(pTransform);
-    }
-    return dwRc;
+int SprdSrc_To_44K_DeInit(transform_handle handle) {
+    T_TRANSFORM48K_TO_44K *t = (T_TRANSFORM48K_TO_44K *)handle;
+    if (!t) return 0;
+    free(t->in_buf);
+    free(t->store_buf);
+    free(t);
+    return 0;
 }
 
-static int SprdSrc_To_44K_proc(transform_handle handle,void *pInBuf , int in_bytes,int channel)
-{
-    int i, count, OutSize;
-    T_TRANSFORM48K_TO_44K *pTransform=NULL;
-    pTransform = (T_TRANSFORM48K_TO_44K *)handle;
-    TRANSAM44K_CONTEXT_T *pTrans44K = pTransform->pTrans44K;
+static int resample_chunk_48k_to_44k(T_TRANSFORM48K_TO_44K *t, const int16_t *in, int in_frames, int16_t *out, int max_out_frames) {
+    int ch = t->channel;
+    int out_frames = 0;
+    int64_t total_num = (int64_t)in_frames * RATIO_DEN;
 
-    short *pSrcLBuf = (short *)(pTransform->pTransInLeftBuffer);
-    short *pSrcRBuf = (short *)(pTransform->pTransInRightBuffer);
-    short *pOutBuf = (short*)(pTransform->pTransOutBuffer);
-    short *pSrcBuf = (short *)pInBuf;
+    while (t->phase_num < total_num && out_frames < max_out_frames) {
+        int idx = (int)(t->phase_num / RATIO_DEN);
+        int frac = (int)(t->phase_num % RATIO_DEN);
+        for (int c = 0; c < ch; c++) {
+            int32_t s0;
+            if (idx == 0) {
+                s0 = t->has_prev ? t->prev_sample[c] : in[c];
+            } else {
+                s0 = in[(idx - 1) * ch + c];
+            }
+            int32_t s1 = in[idx * ch + c];
+            int32_t v = s0 + ((s1 - s0) * frac) / RATIO_DEN;
+            if (v > 32767) v = 32767;
+            else if (v < -32768) v = -32768;
+            out[out_frames * ch + c] = (int16_t)v;
+        }
+        out_frames++;
+        t->phase_num += RATIO_NUM;
+    }
 
-       if(channel == 1)
-    {
-        for (i = 0; i < in_bytes/2; i++) /*compute L/R Channel*/
-        {
-            pSrcLBuf[i] = pSrcBuf[i];
-            pSrcRBuf[i] = pSrcBuf[i];
+    if (in_frames > 0) {
+        for (int c = 0; c < ch; c++) {
+            t->prev_sample[c] = in[(in_frames - 1) * ch + c];
         }
-        count = MP3_Play44k(pTrans44K, pSrcLBuf, pSrcRBuf, in_bytes/2, SRC_SAMPLE_RATE, pOutBuf, pOutBuf+in_bytes/2);
-        for (i = 0; i <count; i++)
-        {
-            pSrcBuf[i] = pOutBuf[i];
-        }
-        OutSize = count * 2;
+        t->has_prev = 1;
     }
-    else
-    {
-        for (i = 0; i < in_bytes/4; i++) /*compute L/R Channel*/
-        {
-            pSrcLBuf[i] = pSrcBuf[i*2];
-            pSrcRBuf[i] = pSrcBuf[i*2+1];
-        }
-        count = MP3_Play44k(pTrans44K, pSrcLBuf, pSrcRBuf, in_bytes/4, SRC_SAMPLE_RATE, pOutBuf, pOutBuf+in_bytes/4);
-        for ( i = 0;  i < count; i++)
-        {
-            pSrcBuf[i*2] = pOutBuf[i];
-            pSrcBuf[i*2+1] = pOutBuf[i + in_bytes/4];
-        }
-        OutSize = count * 4;
-    }
-    ALOGE("SprdSrc_To_44K in_bytes =%d ,count =%d ", in_bytes, count);
-    return OutSize;
+    t->phase_num -= total_num;
+    if (t->phase_num < 0) t->phase_num = 0;
+    return out_frames;
 }
 
-int SprdSrc_To_44K(transform_handle handle, void *buffer , int bytes)
-{
-    int ret;
-    int transfered_size,out_size;
-    int in_unit = UNIT;
-    T_TRANSFORM48K_TO_44K *pTransform=NULL;
-    pTransform = (T_TRANSFORM48K_TO_44K *)handle;
-    void *pReadBuffer = pTransform->pTransReadBuffer;
-    int new_storage_size;
-    int channel = pTransform->channel;
+int SprdSrc_To_44K(transform_handle handle, void *buffer, int bytes) {
+    T_TRANSFORM48K_TO_44K *t = (T_TRANSFORM48K_TO_44K *)handle;
+    if (!t || !buffer || bytes <= 0 || !t->read_data) return -1;
 
-    if(pTransform->storage_bytes < bytes)
-    {
-        memcpy((char *)buffer,(char *)pTransform->pTransStoreBuffer, pTransform->storage_bytes);
-        transfered_size = pTransform->storage_bytes;
-        pTransform->storage_bytes = 0;
-        while(1)
-        {
-            ret = pTransform->read_data(pTransform->data_handle, pReadBuffer,  in_unit);
-            if(ret <0)
-            {
-               ALOGE("get nr data error");
-               return -1;;
-            }
-            out_size = SprdSrc_To_44K_proc(pTransform, pReadBuffer, in_unit, channel);
-            if( (bytes-transfered_size) > out_size)
-            {
-                memcpy((char *)buffer+transfered_size, (char*)pReadBuffer,out_size);
-                transfered_size+=out_size;
-            }
-            else
-            {
-                memcpy((char *)buffer+transfered_size, (char*)pReadBuffer,bytes-transfered_size );
-                //storage the bytes
-                new_storage_size = transfered_size+ out_size-bytes;//update the storage size
-                memcpy((char *)pTransform->pTransStoreBuffer, (char *)pReadBuffer+(out_size - new_storage_size), new_storage_size);
-                pTransform->storage_bytes = new_storage_size;
-                ALOGW("pTransform->storage_bytes = %d",pTransform->storage_bytes);
-                break;
-            }
+    int frame_bytes = t->channel * 2;
+    int written = 0;
+    int ret = 0;
+
+    while (written < bytes) {
+        if (t->store_bytes > 0) {
+            int take = bytes - written;
+            if (take > t->store_bytes) take = t->store_bytes;
+            memcpy((uint8_t *)buffer + written, t->store_buf + t->store_off, take);
+            written += take;
+            t->store_off += take;
+            t->store_bytes -= take;
+            if (t->store_bytes == 0) t->store_off = 0;
+            continue;
         }
-    }
-    else
-    {
-        memcpy((char *)buffer, (char *)pTransform->pTransReadBuffer, bytes);
-        pTransform->storage_bytes = pTransform->storage_bytes -bytes;
-        memcpy((char *)pTransform->pTransReadBuffer, (char *)pTransform->pTransReadBuffer+bytes, pTransform->storage_bytes);
+
+        ret = t->read_data(t->data_handle, t->in_buf, NR_UNIT);
+        if (ret < 0) {
+            ALOGE("get nr data error");
+            return -1;
+        }
+
+        int in_frames = NR_UNIT / frame_bytes;
+        int out_frames = resample_chunk_48k_to_44k(
+            t, (const int16_t *)t->in_buf, in_frames,
+            (int16_t *)t->store_buf, t->store_cap / frame_bytes
+        );
+        t->store_off = 0;
+        t->store_bytes = out_frames * frame_bytes;
+        if (t->store_bytes == 0) break;
     }
     return ret;
 }

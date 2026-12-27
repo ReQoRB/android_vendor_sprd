@@ -102,8 +102,8 @@ LOCAL_C_INCLUDES += $(LOCAL_PATH)/nxppa
 endif
 
 LOCAL_SRC_FILES := audio_hw.c tinyalsa_util.c audio_pga.c \
-			record_process/aud_proc_config.c.arm \
-			record_process/aud_filter_calc.c.arm \
+			record_process/aud_proc_config.c \
+			record_process/aud_filter_calc.c \
 			record_process/record_nr_api.c \
 			skd/ring_buffer.c
 
@@ -125,7 +125,7 @@ LOCAL_SHARED_LIBRARIES := \
 	libexpat libdl \
 	libvbeffect libvbpga libnvexchange libdumpdata\
 	libhardware_legacy \
-	libmedia libutils \
+	libaudioclient libutils \
 	libFMHalSource \
 	libresample48kto44k \
         libAudioCustomMmi
@@ -149,7 +149,7 @@ LOCAL_SRC_FILES += audiotest/auto_audio_v2.cpp
 endif
 
 LOCAL_32_BIT_ONLY := true
-LOCAL_LDFLAGS += -Wl,--no-warn-shared-textrel
+LOCAL_LDFLAGS += -Wl,-z,notext -Wl,--no-fatal-warnings
 LOCAL_STATIC_LIBRARIES := libSprdRecordNrProcess
 
 # Samsung/sprd audio ril
@@ -170,6 +170,13 @@ LOCAL_MODULE_TAGS := optional
 LOCAL_CLANG_CFLAGS += -Wno-tautological-pointer-compare
 LOCAL_C_INCLUDES += vendor/sprd/modules/audio/normal
 
+LOCAL_VENDOR_MODULE := true
+LOCAL_ARM_MODE := arm
+
+# [A10-fix-pcm-samplerate]
+LOCAL_SRC_FILES += sprd_pcm_compat.c
+LOCAL_SHARED_LIBRARIES += liblog
+LOCAL_POST_INSTALL_CMD := python3 device/samsung/j3x3g/tools/strip_fake_textrel.py $(TARGET_OUT_VENDOR)/lib/hw/audio.primary.sc8830.so
 include $(BUILD_SHARED_LIBRARY)
 
 include $(call all-makefiles-under,$(LOCAL_PATH))

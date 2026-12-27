@@ -59,7 +59,7 @@ LOCAL_C_INCLUDES += \
 LOCAL_SRC_FILES := audio_hw.c audio_monitor.c audio_control.cpp tinyalsa_util.cpp debug/audio_debug.cpp \
 				audio_xml_utils.cpp audio_param/audio_param.cpp audio_param/dsp_control.c \
 				agdsp.c \
-				record_process/aud_proc_config.c.arm record_process/aud_filter_calc.c.arm \
+				record_process/aud_proc_config.c record_process/aud_filter_calc.c \
 				fm.c debug/ext_control.c debug/audio_hw_system_test.cpp debug/audio_hw_dev_test.c \
 				audio_parse.cpp voice_call.c  audio_offload.c audio_register.c ring_buffer.c \
 				audiotester/audiotester_server.c audiotester/audio_param_handler.cpp debug/dsp_loop.c \
@@ -73,6 +73,7 @@ LOCAL_SHARED_LIBRARIES := \
 LOCAL_STATIC_LIBRARIES := libSprdRecordNrProcess
 
 LOCAL_MODULE_TAGS := optional
+LOCAL_ARM_MODE := arm
 
 include $(BUILD_SHARED_LIBRARY)
 

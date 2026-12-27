@@ -178,9 +178,9 @@ volatile int log_level = 4;
 /* number of periods for low power playback */
 #define PLAYBACK_LONG_PERIOD_COUNT 2
 /* number of pseudo periods for low latency playback */
-#define PLAYBACK_SHORT_PERIOD_COUNT   6      /* REQO v53: anti-underrun buffer (174 ms) */
-/* number of periods for capture */
-#define CAPTURE_PERIOD_COUNT 3
+#define PLAYBACK_SHORT_PERIOD_COUNT   6      /* J3X3G_FAZ5_40: restore anti-underrun buffer (174 ms, prevents -EPIPE PA crackle under heavy CPU load) */
+/* number of periods for capture (J3X3G_FAZ5_7_CAPTURE_BUFFER_FIX: 8 periods = 213ms @ 48kHz <= 128KiB DMA max) */
+#define CAPTURE_PERIOD_COUNT 8
 /* minimum sleep time in out_write() when write threshold is not reached */
 #define MIN_WRITE_SLEEP_US 5000
 
@@ -1000,6 +1000,16 @@ static int setModemPath(struct tiny_audio_device *adev) {
     if (adev->out_devices & (AUDIO_DEVICE_BIT_IN | AUDIO_DEVICE_OUT_BLUETOOTH_SCO_CARKIT)) {
         ALOGD("### Call Recording ##");
     } else {
+        /* J3X3G_FAZ5_45: Ensure CP0<->BT hardware I2S pin mux is switched to CPW
+         * when routing cellular call audio to BT SCO (call_start stays 0 on Samsung AT path). */
+        if ((adev->mode == AUDIO_MODE_IN_CALL) && (adev->out_devices & AUDIO_DEVICE_OUT_ALL_SCO)) {
+            if (adev->cp_type == CP_TG)
+                i2s_pin_mux_sel(adev, 1);
+            else if (adev->cp_type == CP_CSFB)
+                i2s_pin_mux_sel(adev, CP_CSFB);
+            else
+                i2s_pin_mux_sel(adev, CP_W);
+        }
         ret = AudioRilsetVoicePath(audio_ril, (int)adev->mode, adev->out_devices);
         ALOGD("### setCallAudioPath ret = [%d], adev->out_devices  = [%d]", ret, adev->out_devices);
     }
@@ -2322,7 +2332,8 @@ static int start_output_stream(struct tiny_stream_out *out)
     ALOGD("start output stream mode:%x devices:%x call_start:%d, call_connected:%d, is_voip:%d, voip_state:%x, is_bt_sco:%d",
         adev->mode, adev->out_devices, adev->call_start, adev->call_connected, out->is_voip,adev->voip_state, out->is_bt_sco);
 
-    if (!adev->call_start && adev->voip_state == 0) {
+    /* J3X3G_FAZ5_45: Do not reset bt_iis_sys_sel back to AP_TYPE during AUDIO_MODE_IN_CALL */
+    if (!adev->call_start && (adev->mode != AUDIO_MODE_IN_CALL) && adev->voip_state == 0) {
         /* FIXME: only works if only one output can be active at a time*/
         adev->out_devices &= (~AUDIO_DEVICE_OUT_ALL);
         adev->out_devices |= out->devices;
@@ -2662,7 +2673,9 @@ static int out_set_parameters(struct audio_stream *stream, const char *kvpairs)
             out->devices = val;
             ALOGW("out_set_parameters want to set devices:0x%x old_mode:%d new_mode:%d call_start:%d ",adev->out_devices,cur_mode,adev->mode,adev->call_start);
 
-            if(1 == adev->call_start) {
+            /* J3X3G_FAZ5_45: Samsung AT call path keeps call_start=0 while mode=IN_CALL;
+             * include AUDIO_MODE_IN_CALL so BT SCO routes to cp0_iis0 instead of ap_iis0. */
+            if((1 == adev->call_start) || (AUDIO_MODE_IN_CALL == adev->mode)) {
                 if(adev->out_devices & (AUDIO_DEVICE_OUT_SPEAKER | AUDIO_DEVICE_OUT_ALL_SCO)) {
                     if(adev->cp_type == CP_TG)
                         i2s_pin_mux_sel(adev,1);
@@ -2706,7 +2719,8 @@ static int out_set_parameters(struct audio_stream *stream, const char *kvpairs)
     }
     ALOGV("out_set_parameters out...call_start:%d",adev->call_start);
     str_parms_destroy(parms);
-    return ret;
+    /* J3X3G_FAZ3_AUDIO_SETPARM_FIX: str_parms_get_str returns length (>0) on success, HAL expects 0 */
+    return (ret >= 0 || ret == -ENOENT) ? 0 : ret;
 }
 
 static char * out_get_parameters(const struct audio_stream *stream, const char *keys)
@@ -3484,7 +3498,7 @@ static int start_input_stream(struct tiny_stream_in *in)
         adev->in_devices |= in->device;
         if((in->device & ~ AUDIO_DEVICE_BIT_IN) & AUDIO_DEVICE_IN_BLUETOOTH_SCO_HEADSET) {
 #ifndef AUDIO_OLD_MODEM
-            if(!adev->voip_start) {
+            if(!adev->voip_start && (adev->mode != AUDIO_MODE_IN_CALL)) {
                 i2s_pin_mux_sel(adev,AP_TYPE);
             }else {
                 if(adev->cp_type == CP_TG)
@@ -4073,7 +4087,8 @@ static int in_set_parameters(struct audio_stream *stream, const char *kvpairs)
     pthread_mutex_unlock(&adev->lock);
 
     str_parms_destroy(parms);
-    return ret;
+    /* J3X3G_FAZ3_AUDIO_SETPARM_FIX: str_parms_get_str returns length (>0) on success, HAL expects 0 */
+    return (ret >= 0 || ret == -ENOENT) ? 0 : ret;
 }
 
 static char * in_get_parameters(const struct audio_stream *stream,
@@ -5328,6 +5343,7 @@ static int adev_set_mode(struct audio_hw_device *dev, audio_mode_t mode)
     BLUE_TRACE("adev_set_mode, mode=%d", mode);
     pthread_mutex_lock(&adev->lock);
     if (adev->mode != mode) {
+        audio_mode_t prev_mode = adev->mode;
         adev->mode = mode;
         need_unmute = true;
         select_mode(adev);
@@ -5338,8 +5354,19 @@ static int adev_set_mode(struct audio_hw_device *dev, audio_mode_t mode)
             adev->extra_volume = true;
             //AudioRilsetExtraVolume(audio_ril, true);
 
+            if ((adev->mode == AUDIO_MODE_IN_CALL) && (adev->out_devices & AUDIO_DEVICE_OUT_ALL_SCO)) {
+                if (adev->cp_type == CP_TG)
+                    i2s_pin_mux_sel(adev, 1);
+                else if (adev->cp_type == CP_CSFB)
+                    i2s_pin_mux_sel(adev, CP_CSFB);
+                else
+                    i2s_pin_mux_sel(adev, CP_W);
+            }
             AudioRilsetVoiceVolume(audio_ril, adev->out_devices, adev->voice_volume);
         } else {
+            if (prev_mode == AUDIO_MODE_IN_CALL && (adev->out_devices & AUDIO_DEVICE_OUT_ALL_SCO)) {
+                i2s_pin_mux_sel(adev, AP_TYPE);
+            }
             if (adev->extra_volume) {
                 adev->extra_volume = false;
                 //AudioRilsetExtraVolume(audio_ril, false);
