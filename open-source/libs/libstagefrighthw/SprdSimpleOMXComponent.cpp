@@ -494,8 +494,21 @@ void SprdSimpleOMXComponent::onSendCommand(
 }
 
 void SprdSimpleOMXComponent::onChangeState(OMX_STATETYPE state) {
-    // We shouldn't be in a state transition already.
-    CHECK_EQ((int)mState, (int)mTargetState);
+    // J3X3G_FAZ5_6_OMX_STATE_CANCEL_FIX: match AOSP SimpleSoftOMXComponent (allow load->idle cancel)
+    if (mState == OMX_StateLoaded
+            && mTargetState == OMX_StateIdle
+            && state == OMX_StateLoaded) {
+        ALOGI("load->idle canceled");
+        mState = mTargetState = OMX_StateIdle;
+        state = OMX_StateLoaded;
+    }
+
+    if (mState != mTargetState) {
+        ALOGE("State change to state %d requested while still transitioning from state %d to %d",
+                state, mState, mTargetState);
+        notify(OMX_EventError, OMX_ErrorUndefined, 0, NULL);
+        return;
+    }
 
     switch (mState) {
     case OMX_StateLoaded:

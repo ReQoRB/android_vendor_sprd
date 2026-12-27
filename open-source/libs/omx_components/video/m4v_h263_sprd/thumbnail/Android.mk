@@ -3,10 +3,10 @@ LOCAL_PATH := $(call my-dir)
 include $(CLEAR_VARS)
 
 LOCAL_SRC_FILES := \
-        SoftSPRDMPEG4.cpp	\
+ SoftSPRDMPEG4.cpp	\
 
 LOCAL_C_INCLUDES := \
-        frameworks/av/media/libstagefright/include \
+ frameworks/av/media//include \
 	frameworks/native/include/media/hardware \
 	frameworks/native/include/ui \
 	frameworks/native/include/utils \
@@ -27,13 +27,22 @@ LOCAL_CFLAGS := -DOSCL_EXPORT_REF= -DOSCL_IMPORT_REF=
 LOCAL_ARM_MODE := arm
 
 LOCAL_SHARED_LIBRARIES := \
-        libstagefright libstagefright_omx libstagefright_foundation libstagefrighthw libutils  libui libmemoryheapion libdl liblog
+ libstagefright_omx libstagefright_foundation libstagefrighthw libutils libui libmemoryheapion libdl liblog
 
 LOCAL_ADDITIONAL_DEPENDENCIES := \
-    $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
+ $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
 
 LOCAL_MODULE := libstagefright_sprd_soft_mpeg4dec
 LOCAL_MODULE_TAGS := optional
 
+LOCAL_VENDOR_MODULE := true
+LOCAL_HEADER_LIBRARIES += libstagefright_headers media_plugin_headers
+LOCAL_C_INCLUDES += \
+	$(TOP)/device/samsung/sharkls-common/include/video \
+	$(TOP)/frameworks/av/media/ndk/include \
+	$(TOP)/frameworks/native/libs/nativewindow/include
+
+# [A10-fix-ion-inc]
+LOCAL_C_INCLUDES += system/core/libion/include system/core/libion/kernel-headers
 include $(BUILD_SHARED_LIBRARY)
 

@@ -25,6 +25,28 @@
 #include <utils/threads.h>
 #include <utils/Vector.h>
 
+
+/* SPRD_A10_OMX_COMPAT: Android 10 headers & legacy SPRD OMX types */
+#include <ui/Rect.h>
+#include <system/window.h>
+#include <hardware/gralloc.h>
+#include <OMX_Video.h>
+
+#ifndef GRALLOC_USAGE_VIDEO_BUFFER
+#define GRALLOC_USAGE_VIDEO_BUFFER 0x05000000
+#endif
+
+
+namespace android {
+#ifndef SPRD_CODEC_PROFILE_LEVEL_DEFINED
+#define SPRD_CODEC_PROFILE_LEVEL_DEFINED
+struct CodecProfileLevel {
+    OMX_U32 mProfile;
+    OMX_U32 mLevel;
+};
+#endif
+}  // namespace android
+
 namespace android {
 
 struct ALooper;

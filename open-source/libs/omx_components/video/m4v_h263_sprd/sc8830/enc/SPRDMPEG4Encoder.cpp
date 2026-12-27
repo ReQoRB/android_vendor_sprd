@@ -1,3 +1,4 @@
+#include "SprdSimpleOMXComponent.h"
 /*
  * Copyright (C) 2012 The Android Open Source Project
  *
@@ -32,6 +33,8 @@
 #include <ui/Rect.h>
 #include <ui/GraphicBufferMapper.h>
 #include <dlfcn.h>
+#include <poll.h>
+#include <unistd.h>
 
 #include <linux/ion.h>
 
@@ -859,7 +862,7 @@ OMX_ERRORTYPE SPRDMPEG4Encoder::internalSetParameter(
             (OMX_VIDEO_PARAM_BITRATETYPE *) params;
 
         if (bitRate->nPortIndex != 1 ||
-                bitRate->eControlRate != OMX_Video_ControlRateVariable) {
+                (bitRate->eControlRate != OMX_Video_ControlRateVariable && bitRate->eControlRate != OMX_Video_ControlRateConstant)) {
             return OMX_ErrorUndefined;
         }
 
@@ -1187,8 +1190,24 @@ void SPRDMPEG4Encoder::onQueueFilled(OMX_U32 portIndex) {
                     height = (uint32_t)(*((uint32_t *) mataData++));
                     x = (uint32_t)(*((uint32_t *) mataData++));
                     y = (uint32_t)(*((uint32_t *) mataData));
-                } else if (type == kMetadataBufferTypeGrallocSource) {
-                    buffer_handle_t buf = *((buffer_handle_t *)(inputData + 4));
+                } else if (type == kMetadataBufferTypeGrallocSource || type == kMetadataBufferTypeANWBuffer) {
+                    buffer_handle_t buf = NULL;
+                    if (type == kMetadataBufferTypeGrallocSource) {
+                        buf = *((buffer_handle_t *)(inputData + 4));
+                    } else {
+                        VideoNativeMetadata *nativeMeta = (VideoNativeMetadata *)inputData;
+                        if (nativeMeta->pBuffer == NULL) {
+                            ALOGE("VideoNativeMetadata pBuffer is NULL");
+                            return;
+                        }
+                        if (nativeMeta->nFenceFd >= 0) {
+                            struct pollfd pfd = { nativeMeta->nFenceFd, POLLIN, 0 };
+                            poll(&pfd, 1, 1000);
+                            close(nativeMeta->nFenceFd);
+                            nativeMeta->nFenceFd = -1;
+                        }
+                        buf = nativeMeta->pBuffer->handle;
+                    }
                     struct private_handle_t *private_h = (struct private_handle_t*)buf;
 
                     ALOGI("format:0x%x, usage:0x%x", private_h->format, private_h->usage);

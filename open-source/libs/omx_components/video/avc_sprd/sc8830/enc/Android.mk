@@ -2,10 +2,10 @@ LOCAL_PATH := $(call my-dir)
 include $(CLEAR_VARS)
 
 LOCAL_SRC_FILES := \
-        SPRDAVCEncoder.cpp
+ SPRDAVCEncoder.cpp
 
 LOCAL_C_INCLUDES := \
-        frameworks/av/media/libstagefright/include \
+ frameworks/av/media//include \
 	frameworks/native/include/media/hardware \
 	frameworks/native/include \
 	$(TOP)/vendor/sprd/open-source/libs/libstagefrighthw/include \
@@ -14,9 +14,9 @@ LOCAL_C_INCLUDES := \
 	$(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include/video
 
 ifeq ($(strip $(TARGET_GPU_PLATFORM)),midgard)
-    LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/midgard
+ LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/midgard
 else
-    LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/utgard
+ LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/utgard
 endif
 
 LOCAL_CFLAGS := -DOSCL_EXPORT_REF= -DOSCL_IMPORT_REF=
@@ -24,10 +24,10 @@ LOCAL_CFLAGS := -DOSCL_EXPORT_REF= -DOSCL_IMPORT_REF=
 LOCAL_ARM_MODE := arm
 
 LOCAL_SHARED_LIBRARIES := \
-        libstagefright libstagefright_omx libstagefright_foundation libstagefrighthw libutils libui libmemoryheapion libdl liblog
+ libstagefright_omx libstagefright_foundation libstagefrighthw libutils libui libmemoryheapion libdl liblog
 
 LOCAL_ADDITIONAL_DEPENDENCIES := \
-    $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
+ $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
 
 LOCAL_MODULE := libstagefright_sprd_h264enc
 LOCAL_MODULE_TAGS := optional
@@ -36,4 +36,13 @@ ifeq ($(strip $(TARGET_BOARD_CAMERA_ANTI_SHAKE)),true)
 LOCAL_CFLAGS += -DANTI_SHAKE
 endif
 
+LOCAL_VENDOR_MODULE := true
+LOCAL_HEADER_LIBRARIES += libstagefright_headers media_plugin_headers
+LOCAL_C_INCLUDES += \
+	$(TOP)/device/samsung/sharkls-common/include/video \
+	$(TOP)/frameworks/av/media/ndk/include \
+	$(TOP)/frameworks/native/libs/nativewindow/include
+
+# [A10-fix-ion-inc]
+LOCAL_C_INCLUDES += system/core/libion/include system/core/libion/kernel-headers
 include $(BUILD_SHARED_LIBRARY)

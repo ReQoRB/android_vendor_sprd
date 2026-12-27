@@ -15,21 +15,22 @@ LOCAL_C_INCLUDES := \
 	$(TOP)/vendor/sprd/open-source/libs/libmemoryheapion
 
 ifeq ($(strip $(TARGET_GPU_PLATFORM)),midgard)
-    LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/midgard
+ LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/midgard
 else
-    LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/utgard
+ LOCAL_C_INCLUDES += $(TOP)/vendor/sprd/modules/libgpu/gralloc/utgard
 endif
 
-LOCAL_SHARED_LIBRARIES :=       \
-        libmemoryheapion        \
-        libutils                \
-        libcutils               \
-        libui                   \
-        libdl			\
+LOCAL_SHARED_LIBRARIES := \
+ libmemoryheapion \
+ libutils \
+ libcutils \
+ libui \
+ libdl \
 	libstagefright_foundation
 LOCAL_MODULE := libstagefrighthw
 
-LOCAL_CFLAGS := -DLOG_TAG=\"$(TARGET_BOARD_PLATFORM).libstagefright\"
-
+LOCAL_CFLAGS := -DLOG_TAG=\"$(TARGET_BOARD_PLATFORM).\"
+LOCAL_HEADER_LIBRARIES += libstagefright_headers media_plugin_headers
+LOCAL_SHARED_LIBRARIES += liblog
 include $(BUILD_SHARED_LIBRARY)
 

@@ -64,8 +64,8 @@ LOCAL_C_INCLUDES += $(TOP)/external/libyuv/files/include
 # SHOULD change your libgralloc path
 #LOCAL_C_INCLUDES += $(TOP)/hardware/qcom/display/msm8974/libgralloc
 
-LOCAL_COPY_HEADERS_TO := ./bellagio
-LOCAL_COPY_HEADERS := src/OMX_VPU_Index.h			\
+# [A10-FIX] LOCAL_COPY_HEADERS_TO := ./bellagio
+# [A10-FIX] LOCAL_COPY_HEADERS := src/OMX_VPU_Index.h			\
 			src/OMX_VPU_Video.h
 
 include $(BUILD_SHARED_LIBRARY)

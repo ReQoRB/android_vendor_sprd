@@ -22,7 +22,7 @@ LOCAL_SRC_FILES := \
 # 		../vdi/mm.c
 
 
-LOCAL_MODULE_TAGS := eng
+LOCAL_MODULE_TAGS := optional
 LOCAL_MODULE := libvpu
 
 LOCAL_CFLAGS := -DCONFIG_DEBUG_LEVEL=255

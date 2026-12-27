@@ -73,9 +73,9 @@ LOCAL_C_INCLUDES := \
 	$(LOCAL_PATH)/include
 
 
-LOCAL_COPY_HEADERS_TO := ./bellagio
+# [A10-FIX] LOCAL_COPY_HEADERS_TO := ./bellagio
 
-LOCAL_COPY_HEADERS := \
+# [A10-FIX] LOCAL_COPY_HEADERS := \
 src/omx_reference_resource_manager.h \
 src/extension_struct.h \
 src/base/omx_classmagic.h \
