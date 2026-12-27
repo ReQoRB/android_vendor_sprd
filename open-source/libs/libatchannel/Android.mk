@@ -26,6 +26,9 @@ LOCAL_MODULE := libatchannel
 
 LOCAL_MODULE_TAGS := optional
 
+
+# [A10-fix-liblog]
+LOCAL_SHARED_LIBRARIES += liblog
 include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)

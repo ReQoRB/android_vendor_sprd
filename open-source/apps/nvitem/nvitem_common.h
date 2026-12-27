@@ -1,4 +1,4 @@
-char  argv1[10];
+extern char  argv1[10];
 
 #ifdef WIN32
 #include <stdio.h>

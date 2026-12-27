@@ -8,7 +8,7 @@ LOCAL_SHARED_LIBRARIES  := libcutils libsqlite libhardware libhardware_legacy li
                            libeng-audio
 
 LOCAL_STATIC_LIBRARIES  := libbt-utils
-LOCAL_LDLIBS        += -Idl
+# [A10-FIX] removed invalid LOCAL_LDLIBS += -Idl
 ifeq ($(strip $(BOARD_USE_EMMC)),true)
 LOCAL_CFLAGS += -DCONFIG_EMMC
 endif

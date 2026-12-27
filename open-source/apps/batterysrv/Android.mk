@@ -5,7 +5,7 @@ LOCAL_PATH := $(call my-dir)
 include $(CLEAR_VARS)
 
 LOCAL_PRELINK_MODULE := false
-LOCAL_LDLIBS += -Idl
+# [A10-FIX] removed invalid LOCAL_LDLIBS += -Idl
 
 LOCAL_SRC_FILES := \
 	battery.c

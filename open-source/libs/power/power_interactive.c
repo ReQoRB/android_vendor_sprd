@@ -16,6 +16,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <stdint.h>
 #include <string.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -24,6 +25,7 @@
 #include <stdlib.h>
 #include <linux/time.h>
 #include <stdbool.h>
+#include <pthread.h>
 
 #define LOG_TAG "InterHotplugPowerHAL"
 #include <utils/Log.h>
@@ -31,12 +33,12 @@
 #include <hardware/hardware.h>
 #include <hardware/power.h>
 
+/* J3X3G_FAZ5_13_POWERHAL: screen-on 2-core floor + launch boost + safe screen-off release */
 #define BOOSTPULSE_PATH "/sys/devices/system/cpu/cpufreq/interactive/boostpulse"
+#define CPU_BOOST_PATH "/sys/devices/system/cpu/cpufreq/interactive/boost"
 #define CPU_IO_IS_BUSY_PATH "/sys/devices/system/cpu/cpufreq/interactive/io_is_busy"
-#define CPU_MAX_FREQ_PATH "/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq"
+#define CPU_MIN_CORES_PATH "/sys/devices/system/cpu/cpuhotplug/cpu_num_min_limit"
 #define CPU_IO_IS_BUSY "1"
-#define LOW_POWER_MAX_FREQ "1000000"
-#define NORMAL_MAX_FREQ "1300000"
 
 struct interhotplug_power_module {
     struct power_module base;
@@ -46,57 +48,24 @@ struct interhotplug_power_module {
     const char *touchscreen_power_path;
 };
 
-static unsigned int vsync_count;
-static struct timespec last_touch_boost;
-static bool touch_boost;
-static bool low_power_mode = false;
+static bool screen_on = true;
+static bool launch_boost_active = false;
 
-static void sysfs_write(const char *path, char *s)
+static void sysfs_write_quiet(const char *path, const char *s)
 {
-    char buf[80];
-    int len;
     int fd = open(path, O_WRONLY);
-
     if (fd < 0) {
-        strerror_r(errno, buf, sizeof(buf));
-        ALOGE("Error opening %s: %s\n", path, buf);
         return;
     }
-
-    len = write(fd, s, strlen(s));
-    if (len < 0) {
-        strerror_r(errno, buf, sizeof(buf));
-        ALOGE("Error writing to %s: %s\n", path, buf);
+    if (write(fd, s, strlen(s)) < 0) {
+        /* ignore transient early-boot permission errors */
     }
-
     close(fd);
 }
 
-static void power_init(struct power_module __unused *module)
-{
-    sysfs_write(CPU_IO_IS_BUSY_PATH,CPU_IO_IS_BUSY);
-}
-
-static void power_set_interactive(struct power_module __unused *module, int on)
-{
-#if 0
-    ALOGI("power_set_interactive: %d\n", on);
-
-    /*
-     * Lower maximum frequency when screen is off.
-     * */
-    sysfs_write(CPU_MAX_FREQ_PATH,
-                (!on || low_power_mode) ? LOW_POWER_MAX_FREQ : NORMAL_MAX_FREQ);
-
-    ALOGI("power_set_interactive: %d done\n", on);
-#endif
-}
-
-static int boostpulse_open(struct interhotplug_power_module *pm)
+static int boostpulse_open_locked(struct interhotplug_power_module *pm)
 {
     char buf[80];
-
-    pthread_mutex_lock(&pm->lock);
 
     if (pm->boostpulse_fd < 0) {
         pm->boostpulse_fd = open(BOOSTPULSE_PATH, O_WRONLY);
@@ -110,48 +79,83 @@ static int boostpulse_open(struct interhotplug_power_module *pm)
         }
     }
 
-    pthread_mutex_unlock(&pm->lock);
     return pm->boostpulse_fd;
 }
 
-static void interhotplug_power_hint(struct power_module *module, power_hint_t hint,
-                             void *data)
+static void trigger_boostpulse_locked(struct interhotplug_power_module *pm)
 {
-    struct interhotplug_power_module *pm = (struct interhotplug_power_module *) module;
-    struct timespec now, diff;
     char buf[80];
     int len;
 
-    switch (hint) {
-     case POWER_HINT_INTERACTION:
-        if (boostpulse_open(pm) >= 0) {
-            pthread_mutex_lock(&pm->lock);
-            len = write(pm->boostpulse_fd, "1", 1);
-            if (len < 0) {
-                strerror_r(errno, buf, sizeof(buf));
-                ALOGE("Error writing to %s: %s\n", BOOSTPULSE_PATH, buf);
-            }
-            pthread_mutex_unlock(&pm->lock);
+    if (boostpulse_open_locked(pm) >= 0) {
+        len = write(pm->boostpulse_fd, "1", 1);
+        if (len < 0) {
+            strerror_r(errno, buf, sizeof(buf));
+            ALOGE("Error writing to %s: %s\n", BOOSTPULSE_PATH, buf);
         }
+    }
+}
 
+static void power_init(struct power_module __unused *module)
+{
+    sysfs_write_quiet(CPU_IO_IS_BUSY_PATH, CPU_IO_IS_BUSY);
+}
+
+static void power_set_interactive(struct power_module *module, int on)
+{
+    struct interhotplug_power_module *pm = (struct interhotplug_power_module *) module;
+
+    pthread_mutex_lock(&pm->lock);
+    screen_on = (on != 0);
+    if (screen_on) {
+        sysfs_write_quiet(CPU_MIN_CORES_PATH, launch_boost_active ? "4" : "2");
+        trigger_boostpulse_locked(pm);
+    } else {
+        launch_boost_active = false;
+        sysfs_write_quiet(CPU_BOOST_PATH, "0");
+        sysfs_write_quiet(CPU_MIN_CORES_PATH, "1");
+    }
+    pthread_mutex_unlock(&pm->lock);
+}
+
+static void interhotplug_power_hint(struct power_module *module, power_hint_t hint,
+                                    void *data)
+{
+    struct interhotplug_power_module *pm = (struct interhotplug_power_module *) module;
+
+    switch (hint) {
+    case POWER_HINT_INTERACTION:
+        pthread_mutex_lock(&pm->lock);
+        if (screen_on) {
+            trigger_boostpulse_locked(pm);
+        }
+        pthread_mutex_unlock(&pm->lock);
         break;
 
-     case POWER_HINT_VSYNC:
+    case POWER_HINT_LAUNCH: {
+        bool enable = (data != NULL && (*(int32_t *)data) != 0);
+        pthread_mutex_lock(&pm->lock);
+        if (enable && screen_on) {
+            launch_boost_active = true;
+            sysfs_write_quiet(CPU_MIN_CORES_PATH, "4");
+            sysfs_write_quiet(CPU_BOOST_PATH, "1");
+        } else {
+            launch_boost_active = false;
+            sysfs_write_quiet(CPU_BOOST_PATH, "0");
+            sysfs_write_quiet(CPU_MIN_CORES_PATH, screen_on ? "2" : "1");
+        }
+        pthread_mutex_unlock(&pm->lock);
+        break;
+    }
+
+    case POWER_HINT_VSYNC:
         break;
 
     case POWER_HINT_LOW_POWER:
-#if 0
-        pthread_mutex_lock(&pm->lock);
-        if (data)
-            sysfs_write(CPU_MAX_FREQ_PATH, LOW_POWER_MAX_FREQ);
-        else
-            sysfs_write(CPU_MAX_FREQ_PATH, NORMAL_MAX_FREQ);
-        low_power_mode = data;
-        pthread_mutex_unlock(&pm->lock);
-#endif
         break;
+
     default:
-            break;
+        break;
     }
 }
 
@@ -180,4 +184,3 @@ struct interhotplug_power_module HAL_MODULE_INFO_SYM = {
     boostpulse_fd: -1,
     boostpulse_warned: 0,
 };
-

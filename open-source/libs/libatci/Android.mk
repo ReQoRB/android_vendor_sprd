@@ -17,8 +17,7 @@ LOCAL_SHARED_LIBRARIES := \
     librilutils
 
 LOCAL_MODULE := libatci
-
+LOCAL_VENDOR_MODULE := true
 LOCAL_MODULE_TAGS := optional
-
 include $(BUILD_SHARED_LIBRARY)
 

@@ -16,14 +16,20 @@ LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)
 
-LOCAL_SRC_FILES := lights.c
+LOCAL_SRC_FILES := lights_helper_compat.c lights.c
 
 LOCAL_SHARED_LIBRARIES := liblog
-LOCAL_STATIC_LIBRARIES := liblights_helper
+LOCAL_STATIC_LIBRARIES := 
 
 LOCAL_MODULE := lights.$(TARGET_BOARD_PLATFORM)
 LOCAL_MODULE_RELATIVE_PATH := hw
 LOCAL_MODULE_TAGS := optional
 
+LOCAL_VENDOR_MODULE := true
+LOCAL_C_INCLUDES += device/samsung/sharkls-common/include
+LOCAL_C_INCLUDES += vendor/sprd/open-source/libs/liblights/include
+
+# [A10-fix-lights]
+LOCAL_SRC_FILES += samsung_lights_helper.c
 include $(BUILD_SHARED_LIBRARY)
 

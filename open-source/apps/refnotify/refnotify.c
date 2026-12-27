@@ -6,7 +6,6 @@
 #include <cutils/sockets.h>
 #include <dirent.h>
 #include <fcntl.h>
-#include <mtd/mtd-user.h>
 #include <poll.h>
 #include <stdio.h>
 #include <unistd.h>

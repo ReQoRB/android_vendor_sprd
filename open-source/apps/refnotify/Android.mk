@@ -8,6 +8,7 @@ LOCAL_SHARED_LIBRARIES := \
     libhardware_legacy \
     libc \
     libutils \
+    liblog \
     libcutils
 
 LOCAL_MODULE := refnotify

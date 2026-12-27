@@ -20,7 +20,7 @@ static void *pSaveTask(void* ptr)
 	return 0;
 }
 
-//char  argv1[10];
+char  argv1[10];
 
 BOOLEAN is_cali_mode;
 

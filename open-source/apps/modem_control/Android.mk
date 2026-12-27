@@ -16,6 +16,7 @@ endif
 
 LOCAL_SHARED_LIBRARIES := \
 	libcutils \
+	liblog \
 	libhardware_legacy
 
 ifeq ($(strip $(TARGET_USERIMAGES_USE_EXT4)),true)

@@ -3,9 +3,7 @@ LOCAL_PATH:= $(call my-dir)
 include $(CLEAR_VARS)
 
 LOCAL_C_INCLUDES    +=  $(LOCAL_PATH) \
-			$(LOCAL_PATH)/common \
-			$(TARGET_OUT_INTERMEDIATES)/KERNEL/source/include/uapi/mtd \
-			vendor/sprd/open-source/apps/engineeringmodel/engcs
+			$(LOCAL_PATH)/common
 LOCAL_SRC_FILES:= \
 	nvitem_buf.c \
 	nvitem_fs.c \

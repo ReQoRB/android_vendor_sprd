@@ -36,13 +36,20 @@
 
 namespace android {
 
-MemoryHeapIon::MemoryHeapIon() : mIonDeviceFd(-1), mIonHandle(-1)
+// J3X3G_FAZ5_5_MHI_UNINIT_MUNMAP_FIX: initialize all members and guard munmap/close on alloc failure
+MemoryHeapIon::MemoryHeapIon()
+    : mIonDeviceFd(-1), mIonHandle(-1), mFD(-1), mSize(0), mBase(NULL)
 {
 }
 
 MemoryHeapIon::MemoryHeapIon(const char* device, size_t size,
     uint32_t flags, unsigned long memory_types)
+    : mIonDeviceFd(-1), mIonHandle(-1), mFD(-1), mSize(0), mBase(NULL)
 {
+    if (device == NULL || size == 0) {
+        ALOGE("%s, invalid args device=%p size=%zu", __func__, device, size);
+        return;
+    }
     int open_flags = O_RDONLY;
     if (flags & NO_CACHING)
          open_flags |= O_SYNC;
@@ -64,12 +71,13 @@ status_t MemoryHeapIon::mapIonFd(int fd, size_t size, unsigned long memory_type,
     /* If size is 0, just fail the mmap. There is no way to get the size
      * with ion
      */
-    int map_fd;
-
     struct ion_allocation_data data;
     struct ion_fd_data fd_data;
     struct ion_handle_data handle_data;
     void *base = NULL;
+
+    fd_data.handle = -1;
+    fd_data.fd = -1;
 
     data.len = size;
     data.align = getpagesize();
@@ -89,9 +97,10 @@ status_t MemoryHeapIon::mapIonFd(int fd, size_t size, unsigned long memory_type,
 #endif
 
     if (ioctl(fd, ION_IOC_ALLOC, &data) < 0) {
-        ALOGE("%s: ION_IOC_ALLOC error: %d (%s)", __func__, -errno, strerror(errno));
+        int err = errno;
+        ALOGE("%s: ION_IOC_ALLOC error: %d (%s)", __func__, -err, strerror(err));
         close(fd);
-        return -errno;
+        return -err;
     }
 
     if ((uflags & DONT_MAP_LOCALLY) == 0) {
@@ -100,22 +109,27 @@ status_t MemoryHeapIon::mapIonFd(int fd, size_t size, unsigned long memory_type,
         fd_data.handle = data.handle;
 
         if (ioctl(fd, ION_IOC_SHARE, &fd_data) < 0) {
-            ALOGE("%s: ION_IOC_SHARE error: %d (%s)", __func__, -errno, strerror(errno));
+            int err = errno;
+            ALOGE("%s: ION_IOC_SHARE error: %d (%s)", __func__, -err, strerror(err));
             handle_data.handle = data.handle;
             ioctl(fd, ION_IOC_FREE, &handle_data);
             close(fd);
-            return -errno;
+            return -err;
         }
 
         base = (uint8_t*)mmap(0, size,
                 PROT_READ|PROT_WRITE, MAP_SHARED|flags, fd_data.fd, 0);
         if (base == MAP_FAILED) {
+            int err = errno;
             ALOGE("mmap(fd=%d, size=%u) failed (%s)",
-                    fd, uint32_t(size), strerror(errno));
+                    fd, uint32_t(size), strerror(err));
+            if (fd_data.fd >= 0) {
+                close(fd_data.fd);
+            }
             handle_data.handle = data.handle;
             ioctl(fd, ION_IOC_FREE, &handle_data);
             close(fd);
-            return -errno;
+            return -err;
         }
     }
     mIonHandle = data.handle;
@@ -131,20 +145,26 @@ MemoryHeapIon::~MemoryHeapIon()
 {
     struct ion_handle_data data;
 
-    data.handle = mIonHandle;
+    if (mBase != NULL && mBase != MAP_FAILED && mSize > 0) {
+        munmap(mBase, mSize);
+    }
+    mBase = NULL;
+    mSize = 0;
 
-    munmap(mBase, mSize);
-    if (mIonDeviceFd > 0) {
-        if (ioctl(mIonDeviceFd, ION_IOC_FREE, &data) < 0) {
-            ALOGE("%s: ION_IOC_FREE error: %d (%s)", __func__, -errno, strerror(errno));
+    if (mIonDeviceFd >= 0) {
+        if (mIonHandle >= 0) {
+            data.handle = mIonHandle;
+            if (ioctl(mIonDeviceFd, ION_IOC_FREE, &data) < 0) {
+                ALOGE("%s: ION_IOC_FREE error: %d (%s)", __func__, -errno, strerror(errno));
+            }
         }
         close(mIonDeviceFd);
+        mIonDeviceFd = -1;
+        mIonHandle = -1;
     }
 
-    int fd = android_atomic_or(-1, &mFD);
+    int fd = __atomic_fetch_or(&mFD, -1, __ATOMIC_SEQ_CST);
     if (fd >= 0) {
-        mSize = 0;
-        mBase = NULL;
         close(fd);
     }
 }

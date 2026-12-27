@@ -22,3 +22,13 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/scx35l/system/lib/libomx_mp3dec_sprd.so:system/lib/libomx_mp3dec_sprd.so \
     $(LOCAL_PATH)/scx35l/system/lib/libomx_vpxdec_hw_sprd.so:system/lib/libomx_vpxdec_hw_sprd.so
 
+# Android 10 Vendor OMX namespace dlopen support
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/scx35l/system/lib/libomx_avcdec_hw_sprd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libomx_avcdec_hw_sprd.so \
+    $(LOCAL_PATH)/scx35l/system/lib/libomx_avcdec_sw_sprd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libomx_avcdec_sw_sprd.so \
+    $(LOCAL_PATH)/scx35l/system/lib/libomx_avcenc_hw_sprd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libomx_avcenc_hw_sprd.so \
+    $(LOCAL_PATH)/scx35l/system/lib/libomx_m4vh263dec_hw_sprd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libomx_m4vh263dec_hw_sprd.so \
+    $(LOCAL_PATH)/scx35l/system/lib/libomx_m4vh263dec_sw_sprd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libomx_m4vh263dec_sw_sprd.so \
+    $(LOCAL_PATH)/scx35l/system/lib/libomx_m4vh263enc_hw_sprd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libomx_m4vh263enc_hw_sprd.so \
+    $(LOCAL_PATH)/scx35l/system/lib/libomx_mp3dec_sprd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libomx_mp3dec_sprd.so \
+    $(LOCAL_PATH)/scx35l/system/lib/libomx_vpxdec_hw_sprd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libomx_vpxdec_hw_sprd.so
